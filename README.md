@@ -1,6 +1,6 @@
 # EBL auto-upload
 
-Send EBL job files to the PCL database automatically after a successful write, and report each job to iHub (formerly INTERSECT).
+Send EBL job files to the PCL database automatically after a successful write, and report each job to iHub, the web dashboard for ORNL's INTERSECT instrument network.
 
 ```
 Linux EBL computer (JEOL JBX-8100FS)
