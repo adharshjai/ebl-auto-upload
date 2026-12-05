@@ -67,7 +67,11 @@ def parse_jdf(text):
         if m := _SHOT.search(block):
             layer["shot_pitch"] = int(m.group(2))
         if m := _RESIST.search(block):
-            layer["resist"] = m.group(1).strip()
+            # RESIST sets the base dose (area dose first, in uC/cm2), not the resist material.
+            layer["dose_setting"] = m.group(1).strip()
+            area = _num(m.group(1).split(",")[0].strip())
+            if area is not None:
+                layer["area_dose_uc_cm2"] = area
         if m := _EOS.search(block):
             layer["eos_mode"] = int(m.group(1))
             layer["eos_file"] = m.group(2)

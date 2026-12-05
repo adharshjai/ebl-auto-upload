@@ -29,8 +29,9 @@ MAX_FILES_LISTED = 5000
 class EblLayer(BaseModel):
     layer: int
     pattern_file: str | None = None
-    shot_pitch: int | None = None
-    resist: str | None = None
+    shot_pitch: int | None = Field(None, description="Raw JDF SHOT value, in the machine's grid units")
+    dose_setting: str | None = Field(None, description="Raw JDF RESIST value. Sets the dose, not the resist material")
+    area_dose_uc_cm2: float | None = Field(None, description="Base area dose in uC/cm2: the first RESIST value")
     eos_mode: int | None = None
     eos_file: str | None = None
     beam_current_na: float | None = None

@@ -18,10 +18,12 @@ class ExampleJob(unittest.TestCase):
         self.assertEqual([layer["layer"] for layer in jdf["layers"]], [1, 2])
         first, second = jdf["layers"]
         self.assertEqual(first, {"layer": 1, "pattern_file": "SQ32_400nm_pitch.v30", "shot_pitch": 1600,
-                                 "resist": "90,1000,A", "eos_mode": 8, "eos_file": "70nA_Ap6",
+                                 "dose_setting": "90,1000,A", "area_dose_uc_cm2": 90,
+                                 "eos_mode": 8, "eos_file": "70nA_Ap6",
                                  "beam_current_na": 70, "objective_aperture": 6})
         self.assertEqual(second["shot_pitch"], 400)
-        self.assertEqual(second["resist"], "1000,1000,A")
+        self.assertEqual(second["dose_setting"], "1000,1000,A")
+        self.assertEqual(second["area_dose_uc_cm2"], 1000)
         self.assertEqual(found["machine_types"], ["JBX-8100FS"])
         self.assertEqual(found["eos_descriptions"], ["200kV, 4th lens, 70nA, 130um Ap, 100nm, HT"])
         self.assertEqual(found["beamer_versions"], ["BEAMER Revision Number 7.1.0 (84289), Feb 26 2024"])

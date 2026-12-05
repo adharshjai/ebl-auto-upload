@@ -57,7 +57,7 @@ Service capability: `EblUpload`.
 | `get_job` | Job ID or folder name | Job, ARC path, every file with size and SHA-256, EBL details |
 | `mark_ready` | Folder name only, e.g. `"70nA_32SQ_design_20250205"` | Job ID and file count |
 
-EBL details come from the job files: job name, wafer size and per-layer shot pitch, resist, EOS, beam current and aperture (`.jdf`), machine type (`.jdi`), pattern IDs and dates (`.v30` header), EOS description (`.Jobdeck`) and BEAMER version (`.ftxt`). Events carry references and details only, never file contents.
+EBL details come from the job files: job name, wafer size and per-layer shot pitch, base dose (the JDF `RESIST` line), EOS, beam current and aperture (`.jdf`), machine type (`.jdi`), pattern IDs and dates (`.v30` header), EOS description (`.Jobdeck`) and BEAMER version (`.ftxt`). Events carry references and details only, never file contents.
 
 ## Behaviour worth knowing
 
