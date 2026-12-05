@@ -1,0 +1,46 @@
+JOB/W  'SQ32_LSEL',4
+
+; ----------------------------------------
+PATH    MASK00
+
+1:  ARRAY (0,1,0)/(0,1,0)
+        ASSIGN P(1) -> ((*,*),S0)
+    AEND
+
+2:  ARRAY (0,1,0)/(0,1,0)
+        ASSIGN P(2) -> ((*,*),S1)
+    AEND
+
+PEND
+
+; ----------------------------------------
+LAYER    1
+    P(1) 'SQ32_400nm_pitch.v30' (0,0)
+    SHOT A, 1600
+    RESIST 90,1000,A
+    EOS 8, '70nA_Ap6'
+    STDCUR 70
+    OBJAPT 6
+
+S0: MODULAT((0, 0.0))
+S1: MODULAT((0, 0.0))
+
+; ----------------------------------------
+LAYER    2
+    P(2) 'EBL_Marker_set.v30' (0,0)
+    SHOT A, 400
+    RESIST 1000,1000,A
+    EOS 8, '70nA_Ap6'
+    STDCUR 70
+    OBJAPT 6
+
+S0: MODULAT((0, 0.0))
+S1: MODULAT((0, 0.0))
+
+
+END
+
+; visual-Job Revision Number 7.1.0. (84289), Feb 26 2024
+; Created Wed Feb  5 13:22:38 2025
+
+

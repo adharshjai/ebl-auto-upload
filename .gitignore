@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# macOS / Windows
+.DS_Store
+Thumbs.db
+
+# Local secrets and machine settings (broker passwords go in env vars or *.local.json)
+.env
+*.local.json
+
+# The upload kit: keep its code, not its machine settings or upload records
+manual_upload_kit/**/Auto_Transfer/config.json
+manual_upload_kit/**/ARC_SSH_Bridge/catalog_settings.json
+manual_upload_kit/**/PCL_Web_Bridge_ARC/runtime/
+
+# The original zip (its contents are unpacked next to it)
+example_data/*.zip

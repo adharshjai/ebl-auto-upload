@@ -1,0 +1,9 @@
+{
+  "inbox": "",
+  "source_collection": "",
+  "destination_collection": "8e804f3a-5bac-4b6d-9836-bcd5b9c133ec",
+  "destination_folder": "",
+  "interval_seconds": 5,
+  "detection": "folders",
+  "quiet_seconds": 10
+}

@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="PCL local research data bridge for VT ARC, SQLite and Globus.">
+  <title>PCL · Data Bridge</title><link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar">
+    <a class="brand" href="#upload" aria-label="PCL Data Bridge home"><span class="brand-mark">PCL<span></span></span></a>
+    <div class="nav-label">WORKSPACE</div>
+    <nav aria-label="Main navigation">
+      <button class="nav-item active" data-page="upload"><span class="nav-icon">▣</span>Upload data</button>
+      <button class="nav-item" data-page="find"><span class="nav-icon">⌕</span>Find data</button>
+      <button class="nav-item" data-page="activity"><span class="nav-icon">≡</span>Activity<span id="activity-count" class="nav-count">0</span></button>
+      <button class="nav-item" data-page="settings"><span class="nav-icon">⚙</span>Settings</button>
+    </nav>
+    <div class="sidebar-bottom"><span>Virginia Tech · PCL</span></div>
+  </aside>
+  <div class="main-shell">
+    <header class="topbar"><span id="breadcrumb">Workspace / Upload data</span><span class="environment">Local</span></header>
+    <main>
+      <div id="session-error" class="alert error hidden" role="alert"></div>
+      <section class="page" id="page-upload" aria-labelledby="upload-title">
+        <div class="page-heading"><div><h1 id="upload-title">Upload data</h1><p>Select a dataset for a manual transfer to VT ARC.</p></div></div>
+        <div class="upload-grid">
+          <div class="upload-main">
+            <section class="card source-card"><div class="card-heading"><h2>Select data</h2><span class="subtle">Manual uploads start after confirmation.</span></div>
+              <div class="file-zone"><h3 id="source-title">Select a file or a folder</h3><p id="source-info">Select a completed dataset from this computer.</p>
+                <div class="button-row">
+                  <button id="choose-folder" class="button">Choose folder</button>
+                  <button id="choose-file" class="button">Choose file / ZIP</button>
+                  <button id="auto-choose-folder" type="button" class="button" disabled aria-busy="false" title="The watched folder is set in Settings.">Auto choose folder</button>
+                </div><code id="source-path" class="source-path hidden"></code></div>
+            </section>
+            <section class="card"><div class="card-heading"><h2>Upload method</h2></div>
+              <div class="route-picker" role="group" aria-label="Upload route">
+                <button class="route-option selected" data-route="globus"><span class="route-title">Globus Transfer<span class="pill">Browser sign-in</span></span><span>Upload with Globus, then register in Globus Search.</span></button>
+                <button class="route-option" data-route="ssh"><span class="route-title">SSH / SCP<span class="pill neutral">Terminal sign-in</span></span><span>Upload with your VT account, then register in SQL.</span></button>
+              </div>
+              <div class="fields two-col"><label id="username-field" class="hidden">VT username<input id="upload-username" autocomplete="off" placeholder="Your VT PID"></label><label class="grow">Destination folder<input id="upload-parent" spellcheck="false" placeholder="/pcl_photonics/..."></label></div>
+              <div class="route-note" id="route-note">Globus Connect Personal must be running on this computer. Your source collection is configured in Settings.</div>
+              <div class="transfer-footer"><button class="button" id="login-globus">Sign in to Globus</button><button class="button primary" id="review-upload" disabled>Review upload</button></div>
+              <div id="upload-review" class="review-box hidden"><div class="review-header"><h3>Ready to transfer?</h3><span id="preview-size" class="subtle"></span></div><div class="path-label">DESTINATION</div><code id="preview-destination"></code><label class="check"><input type="checkbox" id="upload-confirm">Acquisition is complete. I understand that same-name files at this destination may be replaced.</label><div class="button-row"><button class="button primary" id="confirm-upload">Confirm upload</button><button class="button quiet" id="discard-preview">Cancel</button></div><details><summary>Technical preview</summary><pre id="preview-details"></pre></details></div>
+            </section>
+          </div>
+          <aside class="context-column"><section class="card storage-summary"><h2>Storage and catalogs</h2><dl><dt>Files</dt><dd>VT ARC project storage</dd><dt>SQL catalog</dt><dd>Local SQLite</dd><dt>Globus Search</dt><dd>Hosted metadata index</dd></dl><p>Register metadata after uploading. SQL and Globus Search are separate catalogs.</p></section>
+          <section class="card small-card"><h3>Existing ARC data</h3><p>Register files already on ARC without uploading them again.</p><button class="text-button" id="register-existing">Register existing data</button></section>
+          <div class="security-note"><span aria-hidden="true">▣</span><p>Existing ARC file permissions remain unchanged. Catalog access does not grant file access.</p></div></aside>
+        </div>
+      </section>
+      <section class="page hidden" id="page-find" aria-labelledby="find-title">
+        <div class="page-heading"><div><h1 id="find-title">Find data</h1><p>Use SQL, or search Globus records with optional PclAgent assistance.</p></div><div class="button-row page-actions"><a id="open-globus" class="button" href="https://app.globus.org/file-manager?origin_id=8e804f3a-5bac-4b6d-9836-bcd5b9c133ec&amp;origin_path=%2Fpcl_photonics" target="_blank" rel="noopener noreferrer">Open Globus</a><button class="button primary" id="register-from-find">Register data</button></div></div>
+        <section class="card search-card"><div class="button-row catalog-switch" role="group" aria-label="Search route"><button data-engine="sql" class="button selected" aria-pressed="true">SQL <span class="pill neutral">SQLite</span></button><button data-engine="globus" class="button" aria-pressed="false">Globus Search + AI Agent</button></div><form id="search-form"><div class="search-input-row"><input id="search-query" aria-label="Search records" placeholder="Experiment name, sample, instrument, or ARC path…"><button type="submit" class="button primary">Search records</button></div></form><div class="search-footer"><span id="catalog-description">Local SQLite catalog. Independent of Globus Search.</span><button class="text-button" id="open-sql">SQL console</button></div>
+          <section id="agent-panel" class="agent-panel hidden" aria-labelledby="agent-heading"><details class="agent-disclosure"><summary>Ask PclAgent (optional)</summary><div class="card-heading"><h2 id="agent-heading">Ask PclAgent</h2><button id="check-agent" class="button compact">Check Agent</button></div><p id="agent-state" class="muted-note">Check the local Agent configuration. Keyword search does not require AI.</p><p class="muted-note">Uses the search terms above for visible metadata. Report RAG, when enabled, searches the configured worker catalog and rechecks each source in Globus Search.</p><label>Question<textarea id="agent-question" maxlength="4000" rows="3" placeholder="For example: What do these runs show about the simulation grid and linewidth uncertainty?"></textarea></label><label class="check"><input id="agent-reports" type="checkbox" disabled>Include archived report passages (requires the worker catalog).</label><label class="check"><input id="agent-consent" type="checkbox">Send this question and authorized evidence to the VT ARC model. Do not include unapproved sensitive information.</label><button id="ask-agent" class="button primary" disabled>Ask PclAgent</button></details></section>
+        </section>
+        <section id="agent-answer-card" class="card hidden" aria-labelledby="agent-answer-heading"><div class="card-heading"><h2 id="agent-answer-heading">PclAgent answer</h2><span id="agent-model" class="subtle"></span></div><div id="agent-answer" class="agent-answer"></div><div id="agent-warnings" class="muted-note"></div><h3>Sources</h3><div id="agent-sources"></div></section>
+        <div class="catalog-workspace"><section class="card results-card"><div class="results-heading"><h2>Experiment records <span id="result-count" class="count">—</span></h2><button id="export-results" class="button compact" disabled>Export JSON</button></div><div id="results"><div class="empty-state"><h3>No search results yet</h3><p>Enter a keyword, or leave the search blank to list records.</p></div></div><div class="pagination hidden" id="pagination"><button id="previous-page" class="button compact">Previous 50</button><span id="page-info"></span><button id="next-page" class="button compact">Next 50</button></div></section><aside class="record-pane" aria-labelledby="record-pane-title"><div class="pane-heading"><h2 id="record-pane-title">Record details</h2></div><div id="selected-record" class="record-placeholder">Select a search result to view its details.</div></aside></div>
+        <div class="muted-note">The two catalogs are not synchronized automatically. Search visibility and ARC file permissions are separate.</div>
+      </section>
+      <section class="page hidden" id="page-activity" aria-labelledby="activity-title"><div class="page-heading"><div><h1 id="activity-title">Activity</h1><p>Upload and registration history.</p></div><button id="refresh-activity" class="button">Refresh receipts</button></div>
+        <div class="notice">Transfers are complete at <strong>SUCCEEDED</strong>; Search registrations at <strong>INDEXED</strong>. Use Check status to refresh.</div><section class="card" id="activity-list"></section><details class="card"><summary>Actions in this web session</summary><div id="job-list"></div></details></section>
+      <section class="page hidden" id="page-settings" aria-labelledby="settings-title">
+        <div class="page-heading"><div><h1 id="settings-title">Settings</h1><p>Manage automatic uploads, ARC, Globus, and local SQLite.</p></div></div>
+        <section class="card" aria-labelledby="watch-heading">
+          <div class="card-heading">
+            <h2 id="watch-heading">Auto Transfer</h2>
+            <span id="watch-state" class="status waiting" role="status">Checking…</span>
+          </div>
+          <div class="two-col">
+            <label>Local folder to watch<input id="watch-path" readonly placeholder="Loading folder…" spellcheck="false"></label>
+            <label>ARC destination for automatic uploads<input id="watch-destination" readonly placeholder="Loading destination…" spellcheck="false"></label>
+          </div>
+          <p id="watch-policy" class="subtle"></p>
+          <div class="button-row">
+            <button type="button" id="choose-watch-folder" class="button primary" disabled>Choose watch folder…</button>
+            <a id="watch-open-parent" class="button hidden" target="_blank" rel="noopener noreferrer">Open destination in Globus</a>
+          </div>
+          <p id="watch-detail" class="inline-result" role="status">Checking the local watcher…</p>
+          <section id="watch-recent-section" class="hidden" aria-labelledby="watch-recent-heading">
+            <h3 id="watch-recent-heading">Recent transfers</h3>
+            <div id="watch-recent"></div>
+          </section>
+        </section>
+        <div class="settings-grid"><section class="card"><h2>VT ARC & Globus</h2><form id="settings-form"><div class="fields"><label>VT username<input name="username" autocomplete="off" placeholder="VT PID"></label><label>SSH destination parent<input name="ssh_folder" spellcheck="false"></label><label>This computer's Globus source collection UUID<input name="source_collection" spellcheck="false" placeholder="Different on each computer"></label><label>ARC Globus destination parent<input name="destination_folder" spellcheck="false"></label><label>ARC collection UUID<input name="destination_collection" readonly></label><div class="form-rule"></div><h3>Globus Search catalog</h3><label>Search index UUID<input name="index_id" spellcheck="false"></label><label>Visibility group UUID<input name="group_id" spellcheck="false"></label></div><button class="button primary" type="submit">Save web settings</button></form></section><div><section class="card"><div class="card-heading"><h2>Local SQLite</h2><span class="pill neutral">Not on ARC</span></div><p>Uses a separate local SQLite catalog. Existing PostgreSQL records are not migrated automatically.</p><div class="button-row"><button class="button primary" id="start-sql">Initialize / check database</button><button class="button" id="check-sql">Check only</button><button class="button" id="backup-sql">Back up database</button></div><div id="sql-state" class="inline-result">Not checked in this session.</div><p class="subtle">Initialize once on this computer. Backups do not include raw ARC files.</p></section><section class="card"><h2>Globus authorization</h2><p id="auth-state">Sign-in tokens are kept only in the local backend's memory.</p><div class="button-row"><button class="button" id="authorize-search">Sign in / authorize Search</button><button class="button quiet" id="logout">Sign out</button><a class="button quiet" href="https://app.globus.org/groups" target="_blank" rel="noopener noreferrer">Manage groups</a></div><div class="form-rule"></div><div class="button-row"><button class="button compact" id="check-index">Check index</button><button class="button compact" id="list-indexes">Find my indexes</button></div><details><summary>Create a new trial index</summary><p class="subtle">Do not create another if you already have an index. Trials have no durability guarantee and may be removed starting at day 30.</p><label>New index name<input id="new-index-name" value="pcl_photonics sessions"></label><button class="button" id="create-index">Create TEST index</button></details><pre id="index-status" class="inline-result hidden"></pre></section><section class="card"><h2>PclAgent integration</h2><p>The Globus search route can use PclAgent's read-only DeepSeek specialist and optional report RAG. Configure the isolated Agent environment locally using Configure_PclAgent.py; never enter API keys in this webpage.</p><p>Check Agent on the Find data page to verify local readiness. This does not start the Teams worker or any simulation.</p></section></div></div><div class="notice">Local-only, bound to 127.0.0.1. Do not expose this server using a tunnel, port forwarding, or 0.0.0.0. Shared hosting needs a separate security and ARC deployment review.</div></section>
+    </main>
+    <footer class="footer"><span>PCL Data Bridge</span></footer>
+  </div>
+</div>
+<div id="notification" class="toast hidden" role="status" aria-live="polite"></div>
+<dialog id="register-dialog"><div class="dialog-heading"><div><div class="eyebrow">MAKE DATA DISCOVERABLE</div><h2>Register experiment details</h2></div><button class="icon-button" data-close="register-dialog" aria-label="Close registration">×</button></div><p>Register a location, not another copy of the files.</p><div class="button-row"><button class="button compact" id="latest-ssh">Latest SSH upload</button><button class="button compact" id="latest-globus">Latest Globus upload</button><button class="button compact" id="import-metadata">Import receipt / JSON</button><button class="button compact" id="browse-arc">Browse ARC</button></div><div id="draft-note" class="muted-note">Manually confirmed location. No fresh remote verification is implied.</div><form id="register-form"><div class="fields"><label>Save record in<select id="register-catalog"><option value="sql">SQLite · this computer</option><option value="globus">Globus Search · group visibility</option></select></label><label>Experiment name<input id="reg-title" required></label><label>ARC dataset path<input id="reg-path" required spellcheck="false" placeholder="/projects/pcl_photonics/session…"></label><div class="two-col"><label>Sample <span class="subtle">optional</span><input id="reg-sample"></label><label>Instrument <span class="subtle">optional</span><input id="reg-instrument"></label></div></div><details><summary>Additional metadata</summary><div class="fields"><label>Session ID<input id="reg-session"></label><label>Acquisition time, with timezone<input id="reg-time" placeholder="Leave blank if unknown"></label><label>Simulation status<select id="reg-simulation"><option value="">Unknown</option><option value="true">Simulation</option><option value="false">Physical acquisition</option></select></label><label>Extra metadata JSON <span class="subtle">SQL only</span><textarea id="reg-metadata" rows="4">{}</textarea></label><label>SHA-256 <span class="subtle">Globus Search only; user-supplied, not independently verified</span><input id="reg-sha" spellcheck="false"></label></div></details><label class="check"><input id="register-confirm" type="checkbox" required>Acquisition is complete, the ARC path is correct, and these details are approved for the selected catalog.</label><div class="dialog-actions"><button type="button" class="button" id="preview-metadata">Preview / export JSON</button><button type="submit" class="button primary">Register data</button></div></form><div class="muted-note">This does not change ARC permissions or update the other catalog.</div></dialog>
+<dialog id="browse-dialog"><div class="dialog-heading"><h2>Browse VT ARC data</h2><button class="icon-button" data-close="browse-dialog" aria-label="Close ARC browser">×</button></div><form id="browse-form" class="search-input-row"><input id="browse-path" value="/pcl_photonics" aria-label="ARC collection path"><button class="button">Open folder</button></form><div class="button-row"><button class="button compact" id="browse-up">Parent folder</button><button class="button primary compact" id="select-current">Use this folder</button></div><div id="browse-items"></div><p class="subtle">Read-only listing. Selecting a location does not confirm acquisition is complete.</p></dialog>
+<dialog id="details-dialog"><div class="dialog-heading"><h2 id="details-title">Details</h2><button class="icon-button" data-close="details-dialog" aria-label="Close details">×</button></div><pre id="details-content"></pre><button class="button" id="download-details">Download JSON</button></dialog>
+<dialog id="sql-dialog"><div class="dialog-heading"><div><div class="eyebrow">OPTIONAL ADVANCED QUERY</div><h2>SQL console</h2></div><button class="icon-button" data-close="sql-dialog" aria-label="Close SQL console">×</button></div><p>Read-only SQLite connection · one SELECT / WITH statement · 5-second timeout · first 200 rows.</p><textarea id="sql-statement" rows="8" spellcheck="false">SELECT title, sample_id, instrument, arc_path, transport, location_evidence
+FROM datasets
+ORDER BY updated_utc DESC
+LIMIT 50;</textarea><button class="button primary" id="run-sql">Run SELECT query</button><div id="sql-results"></div></dialog>
+<script src="/app.js" defer></script>
+</body></html>

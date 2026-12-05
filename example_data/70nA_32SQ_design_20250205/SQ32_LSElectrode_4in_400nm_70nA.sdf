@@ -1,0 +1,18 @@
+MAGAZIN 'SQ32LSELE'
+
+#1
+JDF 'SQ32_LSElectrode_4in_400nm_70nA',1
+OFFSET (0, 0)
+
+#1
+JDF 'SQ32_LSElectrode_4in_400nm_70nA',2
+RESTOR 1
+OFFSET (0, 0)
+
+
+END
+
+; visual-Job Revision Number 7.1.0. (84289), Feb 26 2024
+; Created Wed Feb  5 13:22:38 2025
+
+
