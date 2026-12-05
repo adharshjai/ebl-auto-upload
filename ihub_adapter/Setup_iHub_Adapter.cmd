@@ -2,7 +2,7 @@
 setlocal
 cd /d "%~dp0" || exit /b 1
 echo iHub adapter setup: Windows 64-bit and Python 3.14, the same Python as the upload kit.
-echo This makes a Python environment in this folder and downloads the iHub SDK from PyPI.
+echo This makes a Python environment in this folder and installs the iHub SDK, from the wheels folder if there is one, otherwise from PyPI.
 echo It does not change the upload kit.
 echo.
 set "IHUB_PYTHON=py -3.14"
@@ -17,9 +17,16 @@ if errorlevel 1 goto no_python
 :python_ready
 if not exist ".venv\Scripts\python.exe" %IHUB_PYTHON% -m venv .venv
 if errorlevel 1 goto failed
+if exist "wheels\" goto offline
 ".venv\Scripts\python.exe" -m pip install -r requirements.txt
 if errorlevel 1 goto failed
-".venv\Scripts\python.exe" -c "import intersect_sdk; print('iHub SDK', intersect_sdk.intersect_sdk_version_string)"
+goto installed
+:offline
+echo Installing from the wheels folder, no internet needed.
+".venv\Scripts\python.exe" -m pip install --no-index --find-links wheels -r requirements.txt
+if errorlevel 1 goto failed
+:installed
+".venv\Scripts\python.exe" -c "import intersect_sdk, importlib.metadata as m; print('iHub SDK', m.version('intersect-sdk'))"
 if errorlevel 1 goto failed
 if not exist "config.local.json" copy "config.example.json" "config.local.json" >nul
 echo.

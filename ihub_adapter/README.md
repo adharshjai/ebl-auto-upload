@@ -12,6 +12,8 @@ It does not upload files. The kit still does that. The adapter only reads the ki
 
 ## Install on the laptop
 
+Full step-by-step guide with checks and troubleshooting: [INSTALL.md](INSTALL.md). Short version:
+
 1. Copy this `ihub_adapter` folder into the kit folder, next to `Start_Web_Bridge.cmd`.
 2. Run `Setup_iHub_Adapter.cmd`. It uses the kit's Python 3.14 and downloads the iHub SDK, so the laptop needs internet for this step.
 3. Edit `config.local.json` (setup makes it from `config.example.json`). Fill in what ORNL gives you:
