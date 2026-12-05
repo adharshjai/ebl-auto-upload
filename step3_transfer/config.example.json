@@ -1,0 +1,14 @@
+{
+  "protocol": "sftp",
+  "host": "",
+  "port": null,
+  "username": "",
+  "key_file": "",
+  "remote_pattern_dir": "",
+  "remote_job_dir": "",
+  "pattern_extensions": [".v30"],
+  "job_extensions": [".jdf", ".sdf", ".jdi"],
+  "convert_line_endings": true,
+  "timeout_seconds": 30,
+  "receipts_dir": ""
+}

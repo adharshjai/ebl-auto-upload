@@ -1,0 +1,14 @@
+{
+  "outbox": "",
+  "hierarchy": {
+    "organization": "",
+    "facility": "",
+    "system": "",
+    "subsystem": null,
+    "service": "ebl-job-transfer"
+  },
+  "brokers": [
+    { "protocol": "mqtt5.0", "host": "", "port": 1883, "username": "" }
+  ],
+  "data_stores": {}
+}
