@@ -1,0 +1,20 @@
+{
+  "kit_folder": "..",
+  "poll_seconds": 5,
+  "status_interval": 60,
+  "hierarchy": {
+    "organization": "ornl",
+    "facility": "pcl",
+    "system": "ebl",
+    "subsystem": "jbx-8100fs",
+    "service": "ebl-upload"
+  },
+  "broker": {
+    "protocol": "mqtt5.0",
+    "host": "ihub.example.org",
+    "port": 1883,
+    "username": "ebl-laptop",
+    "password_env": "IHUB_BROKER_PASSWORD",
+    "is_root": false
+  }
+}

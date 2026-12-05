@@ -12,3 +12,4 @@ Linux EBL computer (JEOL JBX-8100FS)
 |---|---|
 | `example_data/` | One EBL job as BEAMER exports it (70 nA, 4-inch wafer, 2 layers) |
 | `manual_upload_kit/` | The lab's Windows upload kit, code only. Its machine config and upload records stay out of git. |
+| `ihub_adapter/` | Reports kit jobs to iHub and takes `mark_ready` requests. See its README. |
