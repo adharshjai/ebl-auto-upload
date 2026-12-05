@@ -1,6 +1,6 @@
 # EBL iHub adapter
 
-The iHub adapter reports the upload kit's EBL jobs to iHub (formerly INTERSECT). It runs as its own window on the Windows laptop, next to the kit.
+The iHub adapter reports the upload kit's EBL jobs to ORNL's INTERSECT message broker. iHub, INTERSECT's web portal, is where people see and use services on that broker. It runs as its own window on the Windows laptop, next to the kit.
 
 It does three things:
 
