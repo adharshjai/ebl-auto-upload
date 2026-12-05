@@ -360,23 +360,44 @@ def probe(host: str, ports=(22, 21), timeout: float = 4.0, log=print) -> dict[in
     return result
 
 
-def trust_host(cfg: dict, log=print, ask=input) -> None:
+def fetch_host_key(cfg: dict):
+    """Ask the JEOL PC for its SSH key. Returns (key, fingerprint). Saves nothing."""
     paramiko = _paramiko()
-    with socket.create_connection((cfg["host"], cfg["port"]), timeout=cfg["timeout_seconds"]) as sock:
-        transport = paramiko.Transport(sock)
-        try:
-            transport.start_client(timeout=cfg["timeout_seconds"])
-            key = transport.get_remote_server_key()
-        finally:
-            transport.close()
+    try:
+        with socket.create_connection((cfg["host"], cfg["port"]), timeout=cfg["timeout_seconds"]) as sock:
+            transport = paramiko.Transport(sock)
+            try:
+                transport.start_client(timeout=cfg["timeout_seconds"])
+                key = transport.get_remote_server_key()
+            finally:
+                transport.close()
+    except paramiko.SSHException as exc:
+        raise TransferError(f"SSH problem: {exc}") from None
     fingerprint = "SHA256:" + base64.b64encode(hashlib.sha256(key.asbytes()).digest()).decode().rstrip("=")
+    return key, fingerprint
+
+
+def save_host_key(cfg: dict, key) -> None:
+    paramiko = _paramiko()
+    keys = paramiko.HostKeys(str(KNOWN_HOSTS)) if KNOWN_HOSTS.is_file() else paramiko.HostKeys()
+    keys.add(_host_entry(cfg), key.get_name(), key)
+    keys.save(str(KNOWN_HOSTS))
+
+
+def host_is_trusted(cfg: dict) -> bool:
+    """True if this PC has saved an SSH key for the JEOL PC."""
+    if not KNOWN_HOSTS.is_file():
+        return False
+    return _paramiko().HostKeys(str(KNOWN_HOSTS)).lookup(_host_entry(cfg)) is not None
+
+
+def trust_host(cfg: dict, log=print, ask=input) -> None:
+    key, fingerprint = fetch_host_key(cfg)
     log(f"{cfg['host']} shows this SSH key:\n  {key.get_name()} {fingerprint}")
     log("Compare it on the JEOL PC with:  for f in /etc/ssh/ssh_host_*_key.pub; do ssh-keygen -lf $f; done")
     if ask("Type yes if they match: ").strip().lower() != "yes":
         raise TransferError("Key not saved.")
-    keys = paramiko.HostKeys(str(KNOWN_HOSTS)) if KNOWN_HOSTS.is_file() else paramiko.HostKeys()
-    keys.add(_host_entry(cfg), key.get_name(), key)
-    keys.save(str(KNOWN_HOSTS))
+    save_host_key(cfg, key)
     log(f"Saved to {KNOWN_HOSTS.name}.")
 
 

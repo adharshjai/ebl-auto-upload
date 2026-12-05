@@ -76,6 +76,16 @@ Run_Step3.cmd send "D:\EBL_Jobs\70nA_32SQ_design_20250205"
 
 `plan` sends nothing. Run it first and read the list. `send --verify hash` reads every file back and compares it, which takes about twice as long.
 
+## Use it in the browser
+
+Prefer buttons to commands? Double-click `Start_Step3_UI.cmd`. A page opens on this PC and does the same job: probe, settings, SSH key, login test, plan, send.
+
+- Fill in the **JEOL PC** panel and press **Save settings**. The page writes `config.local.json` for you.
+- Type the password in the page. It stays in that browser tab and never reaches the disk.
+- Choose the job folder, press **Check job**, read the plan, then press **Send**.
+- Keep the black window open while you work. Close it (or press Ctrl+C) to stop the page.
+- The page listens on `127.0.0.1` only, and only the link the window prints can use it. Don't share that link.
+
 ## Things to know
 
 - **Line endings.** visualJob writes `.jdf` / `.sdf` with CRLF. BEAMER writes `.jdi` with LF, so the script sends LF for all three. If your JEOL software wants the files untouched, set `"convert_line_endings": false`. Confirm this on the first real job.

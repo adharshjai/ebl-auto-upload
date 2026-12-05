@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EBL Step 3 Transfer</title>
+<style>
+/* Layout: a narrow column for the JEOL PC on the left, the job's three stages on the right. */
+:root {
+  --page: #eef1f5;
+  --panel: #ffffff;
+  --sunk: #f5f7fa;
+  --line: #d5dbe4;
+  --ink: #17202c;
+  --soft: #586577;
+  --accent: #1d56c2;
+  --accent-ink: #ffffff;
+  --accent-wash: #e6eefc;
+  --good: #17703f;
+  --good-wash: #e2f4e9;
+  --warn: #8a5a00;
+  --warn-wash: #fdf1d6;
+  --bad: #b3261e;
+  --bad-wash: #fde8e6;
+  --sans: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --mono: "Cascadia Mono", Consolas, "SF Mono", Menlo, "DejaVu Sans Mono", monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #10141a;
+    --panel: #181e27;
+    --sunk: #131820;
+    --line: #2c3644;
+    --ink: #e6ebf2;
+    --soft: #98a5b8;
+    --accent: #7fa8f5;
+    --accent-ink: #0c1626;
+    --accent-wash: #1b2a45;
+    --good: #6fd09a;
+    --good-wash: #15301f;
+    --warn: #e9bb5b;
+    --warn-wash: #352a10;
+    --bad: #f2908a;
+    --bad-wash: #3a1a18;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+html { height: 100%; }
+body {
+  margin: 0; min-height: 100%; background: var(--page); color: var(--ink);
+  font: 15px/1.5 var(--sans);
+}
+h1, h2, h3, p { margin: 0; }
+h1 { font-size: 19px; font-weight: 650; letter-spacing: -0.01em; }
+h2 { font-size: 15px; font-weight: 650; }
+.mono { font-family: var(--mono); font-size: 13px; overflow-wrap: anywhere; }
+.soft { color: var(--soft); }
+.small { font-size: 13px; }
+
+header {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px;
+  padding: 14px 24px; background: var(--panel); border-bottom: 1px solid var(--line);
+}
+header .title { display: flex; flex-direction: column; margin-right: auto; }
+.route { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--soft); }
+.route b { color: var(--ink); font-weight: 600; }
+.route .arrow { color: var(--accent); }
+
+main {
+  display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); gap: 20px;
+  max-width: 1280px; margin: 0 auto; padding: 20px 24px 40px; align-items: start;
+}
+@media (max-width: 900px) { main { grid-template-columns: minmax(0, 1fr); padding: 16px; } }
+.col { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+
+section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; min-width: 0; }
+.head { display: flex; align-items: center; gap: 10px; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+.head h2 { margin-right: auto; }
+.body { display: flex; flex-direction: column; gap: 14px; padding: 16px 18px 18px; }
+.num {
+  display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%;
+  background: var(--accent-wash); color: var(--accent); font-size: 12px; font-weight: 700;
+}
+
+.pill {
+  display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 999px;
+  font-size: 12px; font-weight: 600; white-space: nowrap; background: var(--sunk); color: var(--soft);
+  border: 1px solid var(--line);
+}
+.pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.pill.good { background: var(--good-wash); color: var(--good); border-color: transparent; }
+.pill.warn { background: var(--warn-wash); color: var(--warn); border-color: transparent; }
+.pill.bad { background: var(--bad-wash); color: var(--bad); border-color: transparent; }
+
+.field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 600; min-width: 0; }
+.field span.hint { font-weight: 400; color: var(--soft); }
+input[type=text], input[type=password], input[type=number] {
+  width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 7px;
+  background: var(--sunk); color: var(--ink); font: inherit; min-width: 0;
+}
+input.path { font-family: var(--mono); font-size: 13px; }
+input:focus-visible, button:focus-visible, .seg label:focus-within {
+  outline: 2px solid var(--accent); outline-offset: 2px;
+}
+.row { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; }
+.row > .grow { flex: 1 1 160px; min-width: 0; }
+.row > .narrow { flex: 0 0 96px; }
+
+button {
+  padding: 8px 14px; border-radius: 7px; border: 1px solid var(--line); background: var(--panel);
+  color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap;
+}
+button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+button.primary:hover:not(:disabled) { filter: brightness(1.08); color: var(--accent-ink); }
+button.big { padding: 11px 20px; font-size: 15px; }
+button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; background: var(--sunk); }
+.seg label { padding: 7px 16px; font-size: 13px; font-weight: 600; cursor: pointer; color: var(--soft); }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg label:has(input:checked) { background: var(--accent); color: var(--accent-ink); }
+
+label.tick { display: flex; gap: 9px; align-items: flex-start; font-size: 14px; cursor: pointer; }
+label.tick input { margin-top: 4px; accent-color: var(--accent); }
+label.tick.flag { background: var(--warn-wash); border-radius: 7px; padding: 8px 10px; margin: -8px -10px; }
+
+.note { border-radius: 8px; padding: 10px 12px; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.note.info { background: var(--sunk); color: var(--soft); border: 1px solid var(--line); }
+.note.good { background: var(--good-wash); color: var(--good); }
+.note.warn { background: var(--warn-wash); color: var(--warn); }
+.note.bad { background: var(--bad-wash); color: var(--bad); }
+.note strong { display: block; margin-bottom: 2px; }
+.note.flow { white-space: normal; display: flex; flex-direction: column; gap: 6px; }
+.note.flow .actions { margin-top: 4px; }
+.note .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+hr { border: 0; border-top: 1px solid var(--line); margin: 2px 0; width: 100%; }
+
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { text-align: left; font-weight: 600; color: var(--soft); font-size: 12px; padding: 6px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+td { padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+td.num-cell, th.num-cell { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+td .mono { overflow-wrap: anywhere; }
+.tag { display: inline-block; padding: 1px 8px; border-radius: 5px; font-size: 12px; font-weight: 600; white-space: nowrap; background: var(--sunk); border: 1px solid var(--line); color: var(--soft); }
+.tag.bin { background: var(--accent-wash); color: var(--accent); border-color: transparent; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.done-mark { color: var(--good); font-weight: 700; }
+
+.bar { height: 8px; border-radius: 999px; background: var(--sunk); border: 1px solid var(--line); overflow: hidden; }
+.bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width 0.25s ease; }
+@media (prefers-reduced-motion: reduce) { .bar i { transition: none; } }
+.sendbar { display: flex; flex-wrap: wrap; gap: 14px 24px; align-items: center; justify-content: space-between; }
+.opts { display: flex; flex-direction: column; gap: 10px; }
+.receipt-row { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.receipt-row:last-child { border-bottom: 0; padding-bottom: 0; }
+.receipt-row:first-child { padding-top: 0; }
+.receipt-row b { margin-right: auto; overflow-wrap: anywhere; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <div class="title">
+    <h1>EBL step 3: send a job to the JEOL PC</h1>
+    <span class="small soft">Copies files only. It never runs a command on the JEOL PC. Compiling is step 4.</span>
+  </div>
+  <div class="route"><b>This PC</b><span class="arrow">&#9654;</span><b id="route-host">JEOL PC</b><span id="route-pill" class="pill">Loading</span></div>
+</header>
+
+<main>
+  <div class="col">
+    <section aria-labelledby="h-conn">
+      <div class="head"><h2 id="h-conn">JEOL PC</h2><span id="conn-pill" class="pill">Loading</span></div>
+      <div class="body">
+        <div class="row">
+          <label class="field grow" for="host">IP address
+            <input type="text" id="host" class="path" placeholder="192.168.0.10" autocomplete="off" spellcheck="false">
+          </label>
+          <button type="button" id="probe">Probe</button>
+        </div>
+        <div id="probe-out" class="note info mono" hidden></div>
+
+        <div class="row">
+          <div class="field">Protocol
+            <div class="seg" role="radiogroup" aria-label="Protocol">
+              <label><input type="radio" name="protocol" id="proto-sftp" value="sftp">SFTP</label>
+              <label><input type="radio" name="protocol" id="proto-ftp" value="ftp">FTP</label>
+            </div>
+          </div>
+          <label class="field narrow" for="port">Port
+            <input type="number" id="port" min="1" max="65535" placeholder="22">
+          </label>
+          <label class="field grow" for="username">User name
+            <input type="text" id="username" class="path" placeholder="eb0" autocomplete="off" spellcheck="false">
+          </label>
+        </div>
+        <div id="ftp-note" class="note warn" hidden>FTP sends the password unencrypted. Use it only on the instrument's private network.</div>
+
+        <label class="field" for="remote_pattern_dir">Pattern folder <span class="hint">where .v30 files go, full Linux path</span>
+          <input type="text" id="remote_pattern_dir" class="path" placeholder="/home/eb0/jeoleb/pattern/myuser" autocomplete="off" spellcheck="false">
+        </label>
+        <label class="field" for="remote_job_dir">Job file folder <span class="hint">where .jdf .sdf .jdi go</span>
+          <input type="text" id="remote_job_dir" class="path" placeholder="/home/eb0/jeoleb/job/myuser" autocomplete="off" spellcheck="false">
+        </label>
+        <label class="tick" for="convert_line_endings">
+          <input type="checkbox" id="convert_line_endings">
+          <span>Change Windows line endings (CRLF) to Linux (LF) in job files</span>
+        </label>
+        <div class="row">
+          <button type="button" id="save" class="primary" disabled>Save settings</button>
+          <span id="save-msg" class="small soft"></span>
+        </div>
+        <div id="config-problem" class="note warn" hidden></div>
+
+        <hr>
+
+        <div id="key-box" class="note warn flow" hidden>
+          <strong>This PC does not trust the JEOL PC's SSH key yet.</strong>
+          <div id="key-text" class="flow note warn" style="padding:0">Show the key, compare it with the JEOL PC, then trust it. You do this once.</div>
+          <div class="actions">
+            <button type="button" id="key-show">Show the JEOL PC's key</button>
+            <button type="button" id="key-trust" class="primary" hidden>They match, trust this key</button>
+          </div>
+        </div>
+
+        <label class="field" for="password">Password <span class="hint" id="pw-hint">never saved, stays in this tab</span>
+          <input type="password" id="password" autocomplete="off">
+        </label>
+        <div class="row">
+          <button type="button" id="check">Test login and folders</button>
+        </div>
+        <div id="check-out" class="note" hidden></div>
+        <p class="small soft">Settings file: <span id="config-file" class="mono"></span></p>
+      </div>
+    </section>
+
+    <section aria-labelledby="h-recent">
+      <div class="head"><h2 id="h-recent">Recent sends</h2></div>
+      <div class="body" id="receipts"><p class="small soft">Nothing sent from this PC yet.</p></div>
+    </section>
+  </div>
+
+  <div class="col">
+    <section aria-labelledby="h-job">
+      <div class="head"><span class="num">1</span><h2 id="h-job">Choose the job folder</h2></div>
+      <div class="body">
+        <div class="row">
+          <label class="field grow" for="folder">One BEAMER / visualJob export
+            <input type="text" id="folder" class="path" placeholder="D:\EBL_Jobs\70nA_32SQ_design_20250205" autocomplete="off" spellcheck="false">
+          </label>
+          <button type="button" id="browse">Browse</button>
+          <button type="button" id="plan" class="primary">Check job</button>
+        </div>
+        <div id="plan-error" class="note bad" hidden></div>
+      </div>
+    </section>
+
+    <section aria-labelledby="h-plan">
+      <div class="head"><span class="num">2</span><h2 id="h-plan">Read the plan</h2><span id="plan-pill" class="pill">No job checked</span></div>
+      <div class="body">
+        <div id="rules">
+          <p class="small soft" style="margin-bottom:10px">Nothing is sent until you press Send. This is where each file type goes.</p>
+          <div class="scroll"><table>
+            <thead><tr><th>File type</th><th>Goes to</th><th>How</th></tr></thead>
+            <tbody>
+              <tr><td class="mono">.v30</td><td>Pattern folder</td><td><span class="tag bin">binary</span> byte for byte</td></tr>
+              <tr><td class="mono">.jdf .sdf .jdi</td><td>Job file folder</td><td><span class="tag">text</span> the .sdf goes last</td></tr>
+              <tr><td class="mono">.Jobdeck .ftxt .csv</td><td>Stays on this PC</td><td class="soft">not sent</td></tr>
+            </tbody>
+          </table></div>
+        </div>
+        <div id="plan-out" hidden>
+          <div class="scroll"><table>
+            <thead><tr><th>File</th><th>Goes to on the JEOL PC</th><th>How</th><th class="num-cell">Size</th><th></th></tr></thead>
+            <tbody id="plan-rows"></tbody>
+          </table></div>
+          <div class="chips small soft" id="stays" style="margin-top:12px"></div>
+        </div>
+      </div>
+    </section>
+
+    <section aria-labelledby="h-send">
+      <div class="head"><span class="num">3</span><h2 id="h-send">Send</h2><span id="send-pill" class="pill">Waiting for a plan</span></div>
+      <div class="body">
+        <div class="sendbar">
+          <div class="opts">
+            <label class="tick" for="overwrite" id="overwrite-label">
+              <input type="checkbox" id="overwrite">
+              <span>Replace files with the same name on the JEOL PC</span>
+            </label>
+            <label class="tick" for="verify">
+              <input type="checkbox" id="verify">
+              <span>Read every file back and compare it <span class="soft">(about twice as long)</span></span>
+            </label>
+          </div>
+          <button type="button" id="send" class="primary big" disabled>Send</button>
+        </div>
+        <div id="progress" hidden>
+          <div class="bar" role="progressbar" aria-label="Files sent" aria-valuemin="0" id="bar"><i id="bar-fill"></i></div>
+          <p class="small soft" id="progress-text" style="margin-top:6px"></p>
+        </div>
+        <div id="send-out" class="note" hidden></div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<script>
+"use strict";
+const KEY = new URLSearchParams(location.search).get("k") || "";
+const $ = (id) => document.getElementById(id);
+const FIELDS = ["host", "port", "username", "remote_pattern_dir", "remote_job_dir"];
+let state = null, saved = null, plan = null, pendingKey = null, sending = false, loginOk = false;
+
+function el(tag, props, ...kids) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (k === "class") node.className = v; else if (k === "text") node.textContent = v; else node[k] = v;
+  }
+  for (const kid of kids) node.append(kid);
+  return node;
+}
+
+async function api(path, body) {
+  const opts = { headers: { "X-Step3-Key": KEY } };
+  if (body !== undefined) {
+    opts.method = "POST";
+    opts.headers["Content-Type"] = "application/json";
+    opts.body = JSON.stringify(body);
+  }
+  let res;
+  try { res = await fetch(path, opts); }
+  catch { throw new Error("The Step 3 window is not running. Start it again and open the new link."); }
+  let data = null;
+  try { data = await res.json(); } catch { /* not JSON */ }
+  if (!res.ok) throw new Error(data && data.error ? data.error : "The Step 3 window refused the request. Open the link it printed.");
+  return data;
+}
+
+function note(node, kind, text) {
+  node.className = "note " + kind + (node.id === "probe-out" ? " mono" : "");
+  node.textContent = text;
+  node.hidden = false;
+}
+
+function setPill(node, kind, text) { node.className = "pill " + kind; node.textContent = text; }
+
+function bytes(n) {
+  if (n < 1024) return n + " B";
+  if (n < 1024 * 1024) return (n / 1024).toFixed(1) + " KB";
+  return (n / 1024 / 1024).toFixed(1) + " MB";
+}
+
+async function busy(button, label, work) {
+  const old = button.textContent;
+  button.disabled = true; button.textContent = label;
+  try { return await work(); } finally { button.textContent = old; button.disabled = false; refreshButtons(); }
+}
+
+function formValues() {
+  const v = { protocol: $("proto-ftp").checked ? "ftp" : "sftp", convert_line_endings: $("convert_line_endings").checked };
+  for (const f of FIELDS) v[f] = $(f).value.trim();
+  return v;
+}
+
+function dirty() { return saved !== null && JSON.stringify(formValues()) !== saved; }
+
+function refreshButtons() {
+  $("save").disabled = !dirty();
+  $("ftp-note").hidden = !$("proto-ftp").checked;
+  $("port").placeholder = $("proto-ftp").checked ? "21" : "22";
+  const ready = state && state.ready && !state.needs_host_key && !dirty();
+  $("check").disabled = !ready;
+  $("plan").disabled = !(state && state.ready) || dirty() || sending;
+  $("send").disabled = !plan || !ready || sending;
+  $("send").textContent = plan ? "Send " + plan.files.length + " files to " + plan.host : "Send";
+  if (!sending && !plan) setPill($("send-pill"), "", "Waiting for a plan");
+}
+
+function render(next) {
+  state = next;
+  const c = state.config;
+  $("proto-ftp").checked = c.protocol === "ftp";
+  $("proto-sftp").checked = c.protocol !== "ftp";
+  $("convert_line_endings").checked = !!c.convert_line_endings;
+  for (const f of FIELDS) $(f).value = c[f] === null || c[f] === undefined ? "" : c[f];
+  saved = JSON.stringify(formValues());
+  $("config-file").textContent = state.config_file;
+  $("pw-hint").textContent = state.password_in_env ? "optional, JEOL_PASSWORD is set on this PC" : "never saved, stays in this tab";
+  $("route-host").textContent = c.host || "JEOL PC";
+  $("config-problem").hidden = state.ready || !state.problem;
+  $("config-problem").textContent = state.problem || "";
+  $("key-box").hidden = !state.needs_host_key;
+  if (!state.ready) { setPill($("conn-pill"), "warn", "Settings needed"); setPill($("route-pill"), "warn", "Not set up"); }
+  else if (state.needs_host_key) { setPill($("conn-pill"), "warn", "SSH key not trusted"); setPill($("route-pill"), "warn", "SSH key not trusted"); }
+  else if (loginOk) { setPill($("conn-pill"), "good", "Login works"); setPill($("route-pill"), "good", c.protocol.toUpperCase() + " login works"); }
+  else { setPill($("conn-pill"), "", "Login not tested"); setPill($("route-pill"), "", c.protocol.toUpperCase() + ", login not tested"); }
+  renderReceipts(state.receipts || []);
+  refreshButtons();
+}
+
+function renderReceipts(list) {
+  const box = $("receipts");
+  box.replaceChildren();
+  if (!list.length) { box.append(el("p", { class: "small soft", text: "Nothing sent from this PC yet." })); return; }
+  const rows = el("div");
+  for (const r of list) {
+    const when = new Date(r.sent_at_utc);
+    rows.append(el("div", { class: "receipt-row" },
+      el("b", { text: r.job }),
+      el("span", { class: "small soft", text: isNaN(when) ? r.sent_at_utc : when.toLocaleString() }),
+      el("span", { class: "small soft", text: r.files + " files, " + bytes(r.bytes) + ", to " + r.host })));
+  }
+  box.append(rows);
+}
+
+function clearPlan() {
+  plan = null;
+  $("plan-out").hidden = true; $("rules").hidden = false; $("plan-error").hidden = true;
+  setPill($("plan-pill"), "", "No job checked");
+  $("overwrite-label").classList.remove("flag");
+  refreshButtons();
+}
+
+function renderPlan(p) {
+  plan = p;
+  const rows = $("plan-rows");
+  rows.replaceChildren();
+  let total = 0;
+  for (const f of p.files) {
+    total += f.bytes;
+    rows.append(el("tr", { id: "row-" + f.name },
+      el("td", {}, el("span", { class: "mono", text: f.name })),
+      el("td", {}, el("span", { class: "mono", text: f.remote })),
+      el("td", {}, el("span", { class: "tag" + (f.how === "binary" ? " bin" : ""), text: f.how })),
+      el("td", { class: "num-cell", text: bytes(f.bytes) }),
+      el("td", { class: "done-mark" })));
+  }
+  const stays = $("stays");
+  stays.replaceChildren();
+  if (p.stays.length) {
+    stays.append("Stays on this PC:");
+    for (const name of p.stays) stays.append(el("span", { class: "tag mono", text: name }));
+  }
+  $("rules").hidden = true; $("plan-out").hidden = false; $("plan-error").hidden = true;
+  setPill($("plan-pill"), "good", p.files.length + " files, " + bytes(total) + ", ready");
+  setPill($("send-pill"), "", "Ready when you are");
+  $("send-out").hidden = true; $("progress").hidden = true;
+  refreshButtons();
+}
+
+async function doPlan() {
+  $("send-out").hidden = true; $("progress").hidden = true;
+  try {
+    renderPlan(await busy($("plan"), "Checking", () => api("/api/plan", { folder: $("folder").value })));
+  } catch (err) {
+    clearPlan();
+    note($("plan-error"), "bad", err.message);
+    setPill($("plan-pill"), "bad", "Not ready");
+  }
+}
+
+function showJob(job) {
+  if (job.state === "idle") return;
+  $("progress").hidden = false;
+  const fill = job.total ? Math.round(100 * job.sent / job.total) : 0;
+  $("bar-fill").style.width = fill + "%";
+  $("bar").setAttribute("aria-valuemax", job.total); $("bar").setAttribute("aria-valuenow", job.sent);
+  $("progress-text").textContent = job.sent + " of " + job.total + " files on the JEOL PC" + (job.log.length ? ". Last: " + job.log[job.log.length - 1] : "");
+  for (const line of job.log) {
+    const m = /^sent (\S+)/.exec(line);
+    const row = m && document.getElementById("row-" + m[1]);
+    if (row) row.lastChild.textContent = "sent";
+  }
+  if (job.state === "running") { setPill($("send-pill"), "warn", "Sending " + job.name); return; }
+  sending = false;
+  if (job.state === "done") {
+    const r = job.receipt, out = $("send-out");
+    out.className = "note good"; out.hidden = false; out.replaceChildren(
+      el("strong", { text: r.files.length + " files are on the JEOL PC, checked by " + (r.verified_by === "hash" ? "reading them back" : "size") + "." }),
+      "Schedule file for step 4: ", el("span", { class: "mono", text: r.schedule_files.join(", ") }),
+      "\nReceipt: ", el("span", { class: "mono", text: r.receipt_path }));
+    setPill($("send-pill"), "good", "Sent");
+    loginOk = true;
+    api("/api/state").then(render).catch(() => {});
+  } else {
+    note($("send-out"), "bad", job.error);
+    setPill($("send-pill"), "bad", job.clash ? "Nothing sent" : "Failed");
+    if (job.clash) $("overwrite-label").classList.add("flag");
+  }
+  refreshButtons();
+}
+
+async function poll() {
+  while (sending) {
+    await new Promise((done) => setTimeout(done, 350));
+    try { showJob(await api("/api/job")); }
+    catch (err) { sending = false; note($("send-out"), "bad", err.message); refreshButtons(); }
+  }
+}
+
+async function doSend() {
+  if (!plan) return;
+  const overwrite = $("overwrite").checked;
+  if (overwrite && !confirm("Replace files with the same name on " + plan.host + "?\nThe old copies on the JEOL PC are gone after this.")) return;
+  $("send-out").hidden = true;
+  $("overwrite-label").classList.remove("flag");
+  for (const row of $("plan-rows").children) row.lastChild.textContent = "";
+  try {
+    const job = await api("/api/send", {
+      folder: plan.folder, password: $("password").value, overwrite,
+      verify: $("verify").checked ? "hash" : "size" });
+    sending = true; refreshButtons(); showJob(job); poll();
+  } catch (err) {
+    note($("send-out"), "bad", err.message);
+    setPill($("send-pill"), "bad", "Not sent");
+  }
+}
+
+$("probe").addEventListener("click", async () => {
+  try {
+    const r = await busy($("probe"), "Probing", () => api("/api/probe", { host: $("host").value }));
+    let text = r.lines.join("\n");
+    if (r.suggest) {
+      $("proto-" + r.suggest).checked = true;
+      text += "\nSelected " + r.suggest.toUpperCase() + ". Save the settings to keep it.";
+    } else text += "\nNeither port answers. Check the cable, the IP address and the JEOL PC's firewall.";
+    note($("probe-out"), r.suggest ? "info" : "bad", text);
+  } catch (err) { note($("probe-out"), "bad", err.message); }
+  refreshButtons();
+});
+
+$("save").addEventListener("click", async () => {
+  try {
+    loginOk = false;
+    render(await busy($("save"), "Saving", () => api("/api/config", formValues())));
+    $("save-msg").textContent = "Saved.";
+    $("check-out").hidden = true;
+    clearPlan();
+  } catch (err) { $("save-msg").textContent = ""; $("config-problem").hidden = false; $("config-problem").textContent = err.message; }
+});
+
+$("key-show").addEventListener("click", async () => {
+  try {
+    const k = await busy($("key-show"), "Asking", () => api("/api/host-key", {}));
+    pendingKey = k.fingerprint;
+    $("key-text").replaceChildren(
+      el("div", { text: k.host + " shows this key:" }),
+      el("div", { class: "mono", text: k.type + " " + k.fingerprint }),
+      el("div", { text: "On the JEOL PC, run this and look for the same line:" }),
+      el("div", { class: "mono", text: "for f in /etc/ssh/ssh_host_*_key.pub; do ssh-keygen -lf $f; done" }));
+    $("key-trust").hidden = false;
+  } catch (err) { $("key-text").textContent = err.message; $("key-trust").hidden = true; }
+});
+
+$("key-trust").addEventListener("click", async () => {
+  try {
+    render(await busy($("key-trust"), "Saving", () => api("/api/trust", { fingerprint: pendingKey })));
+    $("key-trust").hidden = true;
+  } catch (err) { $("key-text").textContent = err.message; $("key-trust").hidden = true; }
+});
+
+$("check").addEventListener("click", async () => {
+  try {
+    const r = await busy($("check"), "Logging in", () => api("/api/check", { password: $("password").value }));
+    loginOk = true; note($("check-out"), "good", r.lines.join("\n"));
+  } catch (err) { loginOk = false; note($("check-out"), "bad", err.message); }
+  render(state);
+});
+
+$("browse").addEventListener("click", async () => {
+  try {
+    const r = await busy($("browse"), "Choosing", () => api("/api/browse", {}));
+    if (r.folder) { $("folder").value = r.folder; clearPlan(); doPlan(); }
+  } catch (err) { note($("plan-error"), "bad", err.message); }
+});
+
+$("plan").addEventListener("click", doPlan);
+$("send").addEventListener("click", doSend);
+$("folder").addEventListener("input", () => { if (plan) clearPlan(); });
+$("folder").addEventListener("keydown", (e) => { if (e.key === "Enter" && !$("plan").disabled) doPlan(); });
+for (const id of [...FIELDS, "proto-sftp", "proto-ftp", "convert_line_endings"]) {
+  $(id).addEventListener("input", () => { $("save-msg").textContent = ""; refreshButtons(); });
+}
+
+(async () => {
+  try {
+    render(await api("/api/state"));
+    const job = await api("/api/job");
+    if (job.state === "running") { sending = true; refreshButtons(); showJob(job); poll(); }
+  } catch (err) {
+    setPill($("conn-pill"), "bad", "Not connected"); setPill($("route-pill"), "bad", "Not connected");
+    $("config-problem").hidden = false; $("config-problem").textContent = err.message;
+  }
+})();
+</script>
+</body>
+</html>
