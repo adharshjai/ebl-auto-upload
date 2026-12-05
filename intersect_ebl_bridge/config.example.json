@@ -1,0 +1,23 @@
+{
+  "inbox": "C:\\EBL_Inbox",
+  "quiet_seconds": 10,
+  "interval_seconds": 5,
+  "designs_folder": "",
+  "ebl_queue_folder": "",
+  "state_dir": "",
+  "broker": {
+    "host": "127.0.0.1",
+    "port": 5672,
+    "protocol": "amqp0.9.1",
+    "username": "intersect_username",
+    "password_env": "EBL_BRIDGE_BROKER_PASSWORD"
+  },
+  "hierarchy": {
+    "organization": "virginia-tech",
+    "facility": "pcl",
+    "system": "ebl",
+    "subsystem": "jbx-8100fs",
+    "service": "ebl-bridge"
+  },
+  "status_interval": 60
+}

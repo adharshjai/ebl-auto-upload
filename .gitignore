@@ -19,3 +19,8 @@ manual_upload_kit/**/PCL_Web_Bridge_ARC/runtime/
 
 # The original zip (its contents are unpacked next to it)
 example_data/*.zip
+
+# The INTERSECT bridge: keep its code, not its machine settings or watcher state
+intersect_ebl_bridge/config.json
+intersect_ebl_bridge/state/
+.pytest_cache/
