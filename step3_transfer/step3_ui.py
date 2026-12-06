@@ -1,10 +1,11 @@
-"""Step 3 in a browser: a page on this PC only (127.0.0.1) that drives jeol_transfer.py.
+"""Step 3 in a browser: a page on this PC only (127.0.0.1) that drives jeol_transfer.py,
+in both directions: send a job to the JEOL PC, or fetch files back from it.
 
     python step3_ui.py              start it and open the browser
     python step3_ui.py --no-open    start it, print the link
 
 The page can do what the command line does: probe, save settings, trust the SSH key,
-test the login, plan and send. The password stays in the browser tab and in memory
+test the login, plan and send, list and fetch. The password stays in the browser tab and in memory
 for one request. It is never written to disk.
 """
 from __future__ import annotations
@@ -34,7 +35,8 @@ EDITABLE = ("protocol", "host", "port", "username", "key_file",
 PICK_FOLDER = (
     "import tkinter, tkinter.filedialog as d\n"
     "r = tkinter.Tk(); r.withdraw(); r.attributes('-topmost', True)\n"
-    "print(d.askdirectory(title='Choose the job folder', mustexist=True) or '')\n"
+    "import sys\n"
+    "print(d.askdirectory(title=sys.argv[1], mustexist=True) or '')\n"
 )
 
 
@@ -124,13 +126,14 @@ class App:
         for path in paths:
             try:
                 data = json.loads(path.read_text(encoding="utf-8"))
+                fetched = data.get("direction") == "fetch"
                 found.append({
-                    "job": Path(data["job_folder"]).name,
-                    "sent_at_utc": data["sent_at_utc"],
+                    "direction": "fetch" if fetched else "send",
+                    "label": Path(data["local_folder"] if fetched else data["job_folder"]).name,
+                    "at_utc": data["fetched_at_utc" if fetched else "sent_at_utc"],
                     "host": data["host"],
                     "files": len(data["files"]),
                     "bytes": sum(f["bytes"] for f in data["files"]),
-                    "schedule_files": data["schedule_files"],
                     "path": str(path),
                 })
             except (OSError, ValueError, KeyError, TypeError):
@@ -185,7 +188,8 @@ class App:
         if not self.browse_lock.acquire(blocking=False):
             raise jt.TransferError("The folder window is already open. Look behind the browser.")
         try:
-            done = subprocess.run([sys.executable, "-c", PICK_FOLDER], capture_output=True, text=True, timeout=600)
+            title = "Choose where fetched files go" if body.get("purpose") == "fetch" else "Choose the job folder"
+            done = subprocess.run([sys.executable, "-c", PICK_FOLDER, title], capture_output=True, text=True, timeout=600)
         except (OSError, subprocess.TimeoutExpired):
             raise jt.TransferError("Could not open a folder window. Paste the folder path instead.") from None
         finally:
@@ -221,21 +225,50 @@ class App:
         overwrite = bool(body.get("overwrite"))
         password = self.password(cfg, body)
         items, _ = jt.build_plan(folder, cfg)
+        return self.start("send", Path(folder).name, len(items),
+                          lambda log: jt.send(folder, cfg, password, overwrite, verify, log=log))
+
+    def list_files(self, body: dict) -> dict:
+        cfg = self.config()
+        which = str(body.get("which") or "")
+        folder, files = jt.list_remote(cfg, self.password(cfg, body), which)
+        return {"which": which, "folder": folder, "host": cfg["host"],
+                "files": [{"name": f.name, "bytes": f.size, "mtime": f.mtime} for f in files]}
+
+    def fetch(self, body: dict) -> dict:
+        cfg = self.config()
+        which = str(body.get("which") or "")
+        jt.remote_dir(cfg, which)
+        names = body.get("names")
+        if not isinstance(names, list) or not names or not all(isinstance(n, str) for n in names):
+            raise jt.TransferError("Pick at least one file.")
+        dest = str(body.get("dest") or "").strip().strip('"')
+        if not dest:
+            raise jt.TransferError("Choose the folder on this PC where the files go.")
+        if not Path(dest).is_dir():
+            raise jt.TransferError(f"Not a folder on this PC: {dest}")
+        overwrite = bool(body.get("overwrite"))
+        password = self.password(cfg, body)
+        return self.start("fetch", Path(dest).name, len(names),
+                          lambda log: jt.fetch(cfg, password, which, names, dest, overwrite, log=log))
+
+    def start(self, kind: str, name: str, total: int, work) -> dict:
+        """Run one send or fetch in the background. Only one at a time."""
         with self.lock:
             if self.job["state"] == "running":
-                raise jt.TransferError("A send is already running.")
-            self.job = job = {"state": "running", "name": Path(folder).name, "total": len(items), "sent": 0, "log": []}
+                raise jt.TransferError("A transfer is already running. Wait for it to finish.")
+            self.job = job = {"state": "running", "kind": kind, "name": name, "total": total, "done": 0, "log": []}
 
         def log(line: str) -> None:
             with self.lock:
                 job["log"].append(line.strip())
-                job["sent"] += line.lstrip().startswith("sent ")
+                job["done"] += line.lstrip().startswith(("sent ", "got "))
 
         def run() -> None:
             try:
-                receipt = jt.send(folder, cfg, password, overwrite, verify, log=log)
+                receipt = work(log)
             except jt.TransferError as exc:
-                clash = str(exc).startswith("Nothing was sent. These files")
+                clash = str(exc).startswith(("Nothing was sent. These files", "Nothing was fetched. These files"))
                 text = str(exc).replace("add --overwrite", 'tick "Replace files with the same name"')
                 result = {"state": "failed", "error": text, "clash": clash}
             except Exception as exc:  # keep the page informed whatever went wrong
@@ -256,7 +289,7 @@ class App:
 def make_handler(app: App, token: str):
     posts = {"/api/config": app.save_config, "/api/probe": app.probe, "/api/host-key": app.host_key,
              "/api/trust": app.trust, "/api/check": app.check, "/api/browse": app.browse,
-             "/api/plan": app.plan, "/api/send": app.send}
+             "/api/plan": app.plan, "/api/send": app.send, "/api/list": app.list_files, "/api/fetch": app.fetch}
     gets = {"/api/state": app.state, "/api/job": app.job_state}
 
     class Handler(BaseHTTPRequestHandler):

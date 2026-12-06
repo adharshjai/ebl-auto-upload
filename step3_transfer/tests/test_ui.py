@@ -11,7 +11,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import step3_ui  # noqa: E402
-from test_transfer import SENT, ftp_cfg, ftp_port, job, remote_root, root  # noqa: E402,F401
+from conftest import SENT  # noqa: E402
 
 
 @pytest.fixture
@@ -80,10 +80,42 @@ def test_plan_then_send_through_the_page(ui, ftp_cfg, job, root, tmp_path):
         raise AssertionError("send did not finish")
 
     done = run({})
-    assert done["state"] == "done" and done["sent"] == done["total"] == 6
+    assert done["state"] == "done" and done["done"] == done["total"] == 6
     assert {p.name for p in root.rglob("*") if p.is_file()} == SENT
     clash = run({})
     assert clash["state"] == "failed" and clash["clash"] and "--overwrite" not in clash["error"]
     assert run({"overwrite": True, "verify": "hash"})["receipt"]["verified_by"] == "hash"
-    assert ui("/api/state")[1]["receipts"][0]["job"] == "myjob"
+    assert ui("/api/state")[1]["receipts"][0]["label"] == "myjob"
     assert "pw" not in (tmp_path / "config.local.json").read_text()
+
+
+def test_list_then_fetch_through_the_page(ui, ftp_cfg, root, tmp_path):
+    (tmp_path / "config.local.json").write_text(json.dumps(ftp_cfg))
+    (root / "job" / "a.jdf").write_bytes(b"one\n")
+    (root / "job" / "b.sdf").write_bytes(b"two\n")
+    status, listing = ui("/api/list", {"which": "job", "password": "pw"})
+    assert status == 200 and [f["name"] for f in listing["files"]] == ["a.jdf", "b.sdf"]
+    assert ui("/api/list", {"which": "../etc", "password": "pw"})[0] == 400
+    dest = tmp_path / "back"
+    dest.mkdir()
+    assert ui("/api/fetch", {"which": "job", "names": ["a.jdf"], "dest": str(dest)})[1]["error"] == "Type the JEOL PC password first."
+    assert ui("/api/fetch", {"which": "job", "names": "a.jdf", "dest": str(dest), "password": "pw"})[0] == 400
+    assert ui("/api/fetch", {"which": "job", "names": ["a.jdf"], "dest": str(tmp_path / "no"), "password": "pw"})[0] == 400
+
+    def run(body):
+        assert ui("/api/fetch", {"which": "job", "dest": str(dest), "password": "pw", **body})[0] == 200
+        for _ in range(100):
+            state = ui("/api/job")[1]
+            if state["state"] != "running":
+                return state
+            time.sleep(0.05)
+        raise AssertionError("fetch did not finish")
+
+    done = run({"names": ["a.jdf", "b.sdf"]})
+    assert done["state"] == "done" and done["kind"] == "fetch" and done["done"] == 2
+    assert (dest / "b.sdf").read_bytes() == b"two\n"
+    clash = run({"names": ["a.jdf"]})
+    assert clash["clash"] and "--overwrite" not in clash["error"]
+    assert run({"names": ["a.jdf"], "overwrite": True})["state"] == "done"
+    recent = ui("/api/state")[1]["receipts"]
+    assert recent[0]["direction"] == "fetch" and recent[0]["label"] == "back"

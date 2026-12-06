@@ -159,16 +159,27 @@ td .mono { overflow-wrap: anywhere; }
 .receipt-row:last-child { border-bottom: 0; padding-bottom: 0; }
 .receipt-row:first-child { padding-top: 0; }
 .receipt-row b { margin-right: auto; overflow-wrap: anywhere; }
+.seg.wide { display: flex; width: 100%; }
+.seg.wide label { flex: 1 1 0; text-align: center; padding: 10px 14px; font-size: 14px; }
+.list-scroll { max-height: 440px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; }
+.list-scroll thead th { position: sticky; top: 0; background: var(--panel); z-index: 1; }
+.list-scroll td, .list-scroll th { padding-left: 12px; }
+td.pick, th.pick { width: 34px; }
+td.pick input, th.pick input { accent-color: var(--accent); width: 16px; height: 16px; margin: 2px 0 0; }
+tr.picked td { background: var(--accent-wash); }
+td.when { white-space: nowrap; color: var(--soft); font-variant-numeric: tabular-nums; }
+.dir-tag { font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 5px; background: var(--accent-wash); color: var(--accent); white-space: nowrap; }
+.dir-tag.fetch { background: var(--good-wash); color: var(--good); }
 [hidden] { display: none !important; }
 </style>
 </head>
 <body>
 <header>
   <div class="title">
-    <h1>EBL step 3: send a job to the JEOL PC</h1>
-    <span class="small soft">Copies files only. It never runs a command on the JEOL PC. Compiling is step 4.</span>
+    <h1>EBL step 3: move files to and from the JEOL PC</h1>
+    <span class="small soft">Copies files only, in the two folders you set. It never runs a command on the JEOL PC. Compiling is step 4.</span>
   </div>
-  <div class="route"><b>This PC</b><span class="arrow">&#9654;</span><b id="route-host">JEOL PC</b><span id="route-pill" class="pill">Loading</span></div>
+  <div class="route"><b>This PC</b><span class="arrow" id="route-arrow" aria-label="sends to">&#9654;</span><b id="route-host">JEOL PC</b><span id="route-pill" class="pill">Loading</span></div>
 </header>
 
 <main>
@@ -239,12 +250,18 @@ td .mono { overflow-wrap: anywhere; }
     </section>
 
     <section aria-labelledby="h-recent">
-      <div class="head"><h2 id="h-recent">Recent sends</h2></div>
-      <div class="body" id="receipts"><p class="small soft">Nothing sent from this PC yet.</p></div>
+      <div class="head"><h2 id="h-recent">Recent transfers</h2></div>
+      <div class="body" id="receipts"><p class="small soft">No transfers from this PC yet.</p></div>
     </section>
   </div>
 
   <div class="col">
+    <div class="seg wide" role="radiogroup" aria-label="Direction">
+      <label><input type="radio" name="mode" id="mode-send" value="send" checked>Send to the JEOL PC</label>
+      <label><input type="radio" name="mode" id="mode-fetch" value="fetch">Fetch from the JEOL PC</label>
+    </div>
+
+    <div id="send-view" class="col">
     <section aria-labelledby="h-job">
       <div class="head"><span class="num">1</span><h2 id="h-job">Choose the job folder</h2></div>
       <div class="body">
@@ -306,6 +323,66 @@ td .mono { overflow-wrap: anywhere; }
         <div id="send-out" class="note" hidden></div>
       </div>
     </section>
+    </div>
+
+    <div id="fetch-view" class="col" hidden>
+    <section aria-labelledby="h-pick">
+      <div class="head"><span class="num">1</span><h2 id="h-pick">Pick files on the JEOL PC</h2><span id="list-pill" class="pill">Not listed</span></div>
+      <div class="body">
+        <div class="row">
+          <div class="field">Folder
+            <div class="seg" role="radiogroup" aria-label="Folder on the JEOL PC">
+              <label><input type="radio" name="which" id="which-job" value="job" checked>Job files</label>
+              <label><input type="radio" name="which" id="which-pattern" value="pattern">Patterns</label>
+            </div>
+          </div>
+          <label class="field grow" for="filter">Filter by name
+            <input type="text" id="filter" class="path" placeholder="SQ32" autocomplete="off" spellcheck="false">
+          </label>
+          <button type="button" id="list" class="primary">List files</button>
+        </div>
+        <p class="small soft">Reads <span class="mono" id="which-path">the job file folder</span>. Sub-folders are not shown.</p>
+        <div id="list-error" class="note bad" hidden></div>
+        <div id="list-out" hidden>
+          <div class="list-scroll"><table>
+            <thead><tr>
+              <th class="pick"><input type="checkbox" id="pick-all" aria-label="Pick every file shown"></th>
+              <th>File</th><th>Modified</th><th class="num-cell">Size</th><th></th>
+            </tr></thead>
+            <tbody id="list-rows"></tbody>
+          </table></div>
+          <p class="small soft" id="pick-count" style="margin-top:8px"></p>
+        </div>
+      </div>
+    </section>
+
+    <section aria-labelledby="h-fetch">
+      <div class="head"><span class="num">2</span><h2 id="h-fetch">Fetch to this PC</h2><span id="fetch-pill" class="pill">Pick files first</span></div>
+      <div class="body">
+        <div class="row">
+          <label class="field grow" for="dest">Save into this folder on this PC
+            <input type="text" id="dest" class="path" placeholder="D:\EBL_Jobs\from_JEOL" autocomplete="off" spellcheck="false">
+          </label>
+          <button type="button" id="dest-browse">Browse</button>
+        </div>
+        <div class="sendbar">
+          <div class="opts">
+            <label class="tick" for="fetch-overwrite" id="fetch-overwrite-label">
+              <input type="checkbox" id="fetch-overwrite">
+              <span>Replace files with the same name in that folder</span>
+            </label>
+            <p class="small soft">Files arrive byte for byte. Line endings stay as the JEOL PC has them (LF).</p>
+          </div>
+          <button type="button" id="fetch" class="primary big" disabled>Fetch</button>
+        </div>
+        <div id="fetch-progress" hidden>
+          <div class="bar" role="progressbar" aria-label="Files fetched" aria-valuemin="0" id="f-bar"><i id="f-bar-fill"></i></div>
+          <p class="small soft" id="f-progress-text" style="margin-top:6px"></p>
+        </div>
+        <div id="fetch-out" class="note" hidden></div>
+      </div>
+    </section>
+    </div>
   </div>
 </main>
 
@@ -315,6 +392,14 @@ const KEY = new URLSearchParams(location.search).get("k") || "";
 const $ = (id) => document.getElementById(id);
 const FIELDS = ["host", "port", "username", "remote_pattern_dir", "remote_job_dir"];
 let state = null, saved = null, plan = null, pendingKey = null, sending = false, loginOk = false;
+let listing = null;
+const picked = new Set();
+const VIEWS = {
+  send: { progress: "progress", bar: "bar", fill: "bar-fill", text: "progress-text", out: "send-out",
+          pill: "send-pill", row: "row-", flag: "overwrite-label", where: "on the JEOL PC" },
+  fetch: { progress: "fetch-progress", bar: "f-bar", fill: "f-bar-fill", text: "f-progress-text", out: "fetch-out",
+           pill: "fetch-pill", row: "frow-", flag: "fetch-overwrite-label", where: "on this PC" },
+};
 
 function el(tag, props, ...kids) {
   const node = document.createElement(tag);
@@ -379,6 +464,18 @@ function refreshButtons() {
   $("send").disabled = !plan || !ready || sending;
   $("send").textContent = plan ? "Send " + plan.files.length + " files to " + plan.host : "Send";
   if (!sending && !plan) setPill($("send-pill"), "", "Waiting for a plan");
+  $("list").disabled = !ready || sending;
+  $("fetch").disabled = !listing || !picked.size || !ready || sending || !$("dest").value.trim();
+  $("fetch").textContent = picked.size ? "Fetch " + picked.size + (picked.size === 1 ? " file" : " files") : "Fetch";
+  if (!sending) {
+    if (!picked.size) setPill($("fetch-pill"), "", "Pick files first");
+    else if (!$("dest").value.trim()) setPill($("fetch-pill"), "warn", "Choose a folder on this PC");
+    else if ($("fetch-pill").textContent !== "Fetched" && !$("fetch-pill").classList.contains("bad")) setPill($("fetch-pill"), "", "Ready when you are");
+  }
+  if (state && state.config) {
+    const which = $("which-pattern").checked ? "remote_pattern_dir" : "remote_job_dir";
+    $("which-path").textContent = state.config[which] || ($("which-pattern").checked ? "the pattern folder" : "the job file folder");
+  }
 }
 
 function render(next) {
@@ -406,14 +503,15 @@ function render(next) {
 function renderReceipts(list) {
   const box = $("receipts");
   box.replaceChildren();
-  if (!list.length) { box.append(el("p", { class: "small soft", text: "Nothing sent from this PC yet." })); return; }
+  if (!list.length) { box.append(el("p", { class: "small soft", text: "No transfers from this PC yet." })); return; }
   const rows = el("div");
   for (const r of list) {
-    const when = new Date(r.sent_at_utc);
+    const when = new Date(r.at_utc), fetched = r.direction === "fetch";
     rows.append(el("div", { class: "receipt-row" },
-      el("b", { text: r.job }),
-      el("span", { class: "small soft", text: isNaN(when) ? r.sent_at_utc : when.toLocaleString() }),
-      el("span", { class: "small soft", text: r.files + " files, " + bytes(r.bytes) + ", to " + r.host })));
+      el("span", { class: "dir-tag" + (fetched ? " fetch" : ""), text: fetched ? "fetched" : "sent" }),
+      el("b", { text: r.label }),
+      el("span", { class: "small soft", text: isNaN(when) ? r.at_utc : when.toLocaleString() }),
+      el("span", { class: "small soft", text: r.files + " files, " + bytes(r.bytes) + (fetched ? ", from " : ", to ") + r.host })));
   }
   box.append(rows);
 }
@@ -466,31 +564,44 @@ async function doPlan() {
 
 function showJob(job) {
   if (job.state === "idle") return;
-  $("progress").hidden = false;
-  const fill = job.total ? Math.round(100 * job.sent / job.total) : 0;
-  $("bar-fill").style.width = fill + "%";
-  $("bar").setAttribute("aria-valuemax", job.total); $("bar").setAttribute("aria-valuenow", job.sent);
-  $("progress-text").textContent = job.sent + " of " + job.total + " files on the JEOL PC" + (job.log.length ? ". Last: " + job.log[job.log.length - 1] : "");
+  const v = VIEWS[job.kind] || VIEWS.send;
+  $(v.progress).hidden = false;
+  const fill = job.total ? Math.round(100 * job.done / job.total) : 0;
+  $(v.fill).style.width = fill + "%";
+  $(v.bar).setAttribute("aria-valuemax", job.total); $(v.bar).setAttribute("aria-valuenow", job.done);
+  $(v.text).textContent = job.done + " of " + job.total + " files " + v.where + (job.log.length ? ". Last: " + job.log[job.log.length - 1] : "");
   for (const line of job.log) {
-    const m = /^sent (\S+)/.exec(line);
-    const row = m && document.getElementById("row-" + m[1]);
-    if (row) row.lastChild.textContent = "sent";
+    const m = /^(sent|got) (\S+)/.exec(line);
+    const row = m && document.getElementById(v.row + m[2]);
+    if (row) row.lastChild.textContent = m[1] === "got" ? "fetched" : "sent";
   }
-  if (job.state === "running") { setPill($("send-pill"), "warn", "Sending " + job.name); return; }
+  if (job.state === "running") {
+    setPill($(v.pill), "warn", (job.kind === "fetch" ? "Fetching into " : "Sending ") + job.name);
+    return;
+  }
   sending = false;
   if (job.state === "done") {
-    const r = job.receipt, out = $("send-out");
-    out.className = "note good"; out.hidden = false; out.replaceChildren(
-      el("strong", { text: r.files.length + " files are on the JEOL PC, checked by " + (r.verified_by === "hash" ? "reading them back" : "size") + "." }),
-      "Schedule file for step 4: ", el("span", { class: "mono", text: r.schedule_files.join(", ") }),
-      "\nReceipt: ", el("span", { class: "mono", text: r.receipt_path }));
-    setPill($("send-pill"), "good", "Sent");
+    const r = job.receipt, out = $(v.out);
+    out.className = "note good"; out.hidden = false;
+    if (job.kind === "fetch") {
+      out.replaceChildren(
+        el("strong", { text: r.files.length + (r.files.length === 1 ? " file is" : " files are") + " on this PC, checked by size." }),
+        "Folder: ", el("span", { class: "mono", text: r.local_folder }),
+        "\nReceipt: ", el("span", { class: "mono", text: r.receipt_path }));
+      setPill($(v.pill), "good", "Fetched");
+    } else {
+      out.replaceChildren(
+        el("strong", { text: r.files.length + " files are on the JEOL PC, checked by " + (r.verified_by === "hash" ? "reading them back" : "size") + "." }),
+        "Schedule file for step 4: ", el("span", { class: "mono", text: r.schedule_files.join(", ") }),
+        "\nReceipt: ", el("span", { class: "mono", text: r.receipt_path }));
+      setPill($(v.pill), "good", "Sent");
+    }
     loginOk = true;
     api("/api/state").then(render).catch(() => {});
   } else {
-    note($("send-out"), "bad", job.error);
-    setPill($("send-pill"), "bad", job.clash ? "Nothing sent" : "Failed");
-    if (job.clash) $("overwrite-label").classList.add("flag");
+    note($(v.out), "bad", job.error);
+    setPill($(v.pill), "bad", job.clash ? (job.kind === "fetch" ? "Nothing fetched" : "Nothing sent") : "Failed");
+    if (job.clash) $(v.flag).classList.add("flag");
   }
   refreshButtons();
 }
@@ -499,7 +610,7 @@ async function poll() {
   while (sending) {
     await new Promise((done) => setTimeout(done, 350));
     try { showJob(await api("/api/job")); }
-    catch (err) { sending = false; note($("send-out"), "bad", err.message); refreshButtons(); }
+    catch (err) { sending = false; note($(currentMode() === "fetch" ? "fetch-out" : "send-out"), "bad", err.message); refreshButtons(); }
   }
 }
 
@@ -520,6 +631,130 @@ async function doSend() {
     setPill($("send-pill"), "bad", "Not sent");
   }
 }
+
+function currentMode() { return $("mode-fetch").checked ? "fetch" : "send"; }
+
+function setMode(mode) {
+  $("mode-" + mode).checked = true;
+  $("send-view").hidden = mode !== "send";
+  $("fetch-view").hidden = mode !== "fetch";
+  const arrow = $("route-arrow");
+  arrow.innerHTML = mode === "fetch" ? "&#9664;" : "&#9654;";
+  arrow.setAttribute("aria-label", mode === "fetch" ? "fetches from" : "sends to");
+  try { localStorage.setItem("step3.mode", mode); } catch { /* private window */ }
+}
+
+function whichFolder() { return $("which-pattern").checked ? "pattern" : "job"; }
+
+function clearListing() {
+  listing = null; picked.clear();
+  $("list-out").hidden = true; $("list-error").hidden = true;
+  setPill($("list-pill"), "", "Not listed");
+  refreshButtons();
+}
+
+function updatePicks() {
+  let total = 0, shown = 0, shownPicked = 0;
+  for (const row of $("list-rows").children) {
+    const on = picked.has(row.dataset.name);
+    row.classList.toggle("picked", on);
+    row.querySelector("input").checked = on;
+    if (!row.hidden) { shown++; if (on) shownPicked++; }
+  }
+  for (const f of listing ? listing.files : []) if (picked.has(f.name) && f.bytes > 0) total += f.bytes;
+  const all = $("pick-all");
+  all.checked = shown > 0 && shownPicked === shown;
+  all.indeterminate = shownPicked > 0 && shownPicked < shown;
+  const n = listing ? listing.files.length : 0;
+  $("pick-count").textContent = picked.size + " of " + n + " picked" + (picked.size ? ", " + bytes(total) : "") +
+    (shown < n ? ". The filter hides " + (n - shown) + "." : "");
+  refreshButtons();
+}
+
+function applyFilter() {
+  const words = $("filter").value.trim().toLowerCase();
+  for (const row of $("list-rows").children) row.hidden = words !== "" && !row.dataset.name.toLowerCase().includes(words);
+  if (listing) updatePicks();
+}
+
+function renderListing(r) {
+  listing = r; picked.clear();
+  const rows = $("list-rows");
+  rows.replaceChildren();
+  r.files.forEach((f, i) => {
+    const box = el("input", { type: "checkbox", id: "pick-" + i });
+    box.setAttribute("aria-label", "Pick " + f.name);
+    const when = f.mtime ? new Date(f.mtime * 1000) : null;
+    const row = el("tr", { id: "frow-" + f.name },
+      el("td", { class: "pick" }, box),
+      el("td", {}, el("label", { htmlFor: "pick-" + i, class: "mono", text: f.name })),
+      el("td", { class: "when", text: when ? when.toLocaleString([], { dateStyle: "short", timeStyle: "short" }) : "?" }),
+      el("td", { class: "num-cell", text: f.bytes >= 0 ? bytes(f.bytes) : "?" }),
+      el("td", { class: "done-mark" }));
+    row.dataset.name = f.name;
+    box.addEventListener("change", () => { box.checked ? picked.add(f.name) : picked.delete(f.name); updatePicks(); });
+    rows.append(row);
+  });
+  $("list-out").hidden = r.files.length === 0;
+  $("list-error").hidden = true;
+  if (!r.files.length) note($("list-error"), "info", r.folder + " on " + r.host + " holds no files.");
+  setPill($("list-pill"), r.files.length ? "good" : "", r.files.length + (r.files.length === 1 ? " file" : " files"));
+  $("fetch-out").hidden = true; $("fetch-progress").hidden = true;
+  $("fetch-overwrite-label").classList.remove("flag");
+  setPill($("fetch-pill"), "", "");
+  applyFilter();
+}
+
+async function doList() {
+  try {
+    renderListing(await busy($("list"), "Listing", () => api("/api/list", { which: whichFolder(), password: $("password").value })));
+  } catch (err) {
+    clearListing();
+    note($("list-error"), "bad", err.message);
+    setPill($("list-pill"), "bad", "Could not list");
+  }
+}
+
+async function doFetch() {
+  if (!listing || !picked.size) return;
+  const overwrite = $("fetch-overwrite").checked;
+  const dest = $("dest").value.trim();
+  if (overwrite && !confirm("Replace files with the same name in " + dest + "?\nThe old copies on this PC are gone after this.")) return;
+  $("fetch-out").hidden = true;
+  $("fetch-overwrite-label").classList.remove("flag");
+  for (const row of $("list-rows").children) row.lastChild.textContent = "";
+  try { localStorage.setItem("step3.dest", dest); } catch { /* private window */ }
+  try {
+    const names = listing.files.map((f) => f.name).filter((n) => picked.has(n));
+    const job = await api("/api/fetch", { which: listing.which, names, dest, overwrite, password: $("password").value });
+    sending = true; refreshButtons(); showJob(job); poll();
+  } catch (err) {
+    note($("fetch-out"), "bad", err.message);
+    setPill($("fetch-pill"), "bad", "Not fetched");
+  }
+}
+
+$("mode-send").addEventListener("change", () => setMode("send"));
+$("mode-fetch").addEventListener("change", () => setMode("fetch"));
+$("which-job").addEventListener("change", () => { clearListing(); });
+$("which-pattern").addEventListener("change", () => { clearListing(); });
+$("filter").addEventListener("input", applyFilter);
+$("pick-all").addEventListener("change", () => {
+  for (const row of $("list-rows").children) {
+    if (row.hidden) continue;
+    $("pick-all").checked ? picked.add(row.dataset.name) : picked.delete(row.dataset.name);
+  }
+  updatePicks();
+});
+$("list").addEventListener("click", doList);
+$("fetch").addEventListener("click", doFetch);
+$("dest").addEventListener("input", () => { setPill($("fetch-pill"), "", ""); refreshButtons(); });
+$("dest-browse").addEventListener("click", async () => {
+  try {
+    const r = await busy($("dest-browse"), "Choosing", () => api("/api/browse", { purpose: "fetch" }));
+    if (r.folder) { $("dest").value = r.folder; refreshButtons(); }
+  } catch (err) { note($("fetch-out"), "bad", err.message); }
+});
 
 $("probe").addEventListener("click", async () => {
   try {
@@ -589,9 +824,13 @@ for (const id of [...FIELDS, "proto-sftp", "proto-ftp", "convert_line_endings"])
 
 (async () => {
   try {
+    setMode(localStorage.getItem("step3.mode") === "fetch" ? "fetch" : "send");
+    $("dest").value = localStorage.getItem("step3.dest") || "";
+  } catch { setMode("send"); }
+  try {
     render(await api("/api/state"));
     const job = await api("/api/job");
-    if (job.state === "running") { sending = true; refreshButtons(); showJob(job); poll(); }
+    if (job.state === "running") { setMode(job.kind === "fetch" ? "fetch" : "send"); sending = true; refreshButtons(); showJob(job); poll(); }
   } catch (err) {
     setPill($("conn-pill"), "bad", "Not connected"); setPill($("route-pill"), "bad", "Not connected");
     $("config-problem").hidden = false; $("config-problem").textContent = err.message;

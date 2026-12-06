@@ -76,9 +76,28 @@ Run_Step3.cmd send "D:\EBL_Jobs\70nA_32SQ_design_20250205"
 
 `plan` sends nothing. Run it first and read the list. `send --verify hash` reads every file back and compares it, which takes about twice as long.
 
+## Fetch files back from the JEOL PC
+
+Step 3 also works the other way. You can copy files from the two JEOL folders to a folder on this PC, for example a log after step 4, or a job file someone changed on the JEOL PC.
+
+```bat
+Run_Step3.cmd list job
+```
+
+```bat
+Run_Step3.cmd fetch job "D:\EBL_Jobs\from_JEOL" SQ32_LSElectrode_4in_400nm_70nA.sdf
+```
+
+- `list job` or `list pattern` shows the files in that remote folder. Sub-folders are skipped.
+- `fetch` takes the remote folder, an existing local folder, then the file names. Use `--all` for every file.
+- Files arrive byte for byte. Line endings stay LF, as the JEOL PC has them.
+- Nothing on this PC gets replaced unless you add `--overwrite`. If one file clashes, it fetches nothing.
+- It reads only from the two folders in `config.local.json`. Names with anything but letters, digits, `.`, `_`, `-` are refused.
+- Each file downloads as `name.part`, gets its size checked, then gets its real name. A receipt lands next to the send receipts, named `fetch_...json`.
+
 ## Use it in the browser
 
-Prefer buttons to commands? Double-click `Start_Step3_UI.cmd`. A page opens on this PC and does the same job: probe, settings, SSH key, login test, plan, send.
+Prefer buttons to commands? Double-click `Start_Step3_UI.cmd`. A page opens on this PC and does the same job: probe, settings, SSH key, login test, plan, send. Switch to **Fetch from the JEOL PC** at the top to go the other way: list a folder, tick files, pick a local folder, press **Fetch**.
 
 - Fill in the **JEOL PC** panel and press **Save settings**. The page writes `config.local.json` for you.
 - Type the password in the page. It stays in that browser tab and never reaches the disk.

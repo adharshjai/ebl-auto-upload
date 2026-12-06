@@ -1,12 +1,15 @@
-"""Step 3: copy one BEAMER / visualJob export from this Windows PC to the JEOL Linux PC.
+"""Step 3: copy one BEAMER / visualJob export from this Windows PC to the JEOL Linux PC,
+and copy files back from the JEOL PC when you need them.
 
-It only writes files into the two folders named in the config. It never runs a
+It only reads and writes files in the two folders named in the config. It never runs a
 command on the JEOL PC; compiling the job is step 4.
 
-    python jeol_transfer.py probe [host]      which of SSH (22) / FTP (21) answers
-    python jeol_transfer.py check             log in and look at the two remote folders
-    python jeol_transfer.py plan  <folder>    show what would be sent, send nothing
-    python jeol_transfer.py send  <folder>    send the job
+    python jeol_transfer.py probe [host]                  which of SSH (22) / FTP (21) answers
+    python jeol_transfer.py check                         log in and look at the two remote folders
+    python jeol_transfer.py plan  <folder>                show what would be sent, send nothing
+    python jeol_transfer.py send  <folder>                send the job
+    python jeol_transfer.py list  job|pattern             list the files in one remote folder
+    python jeol_transfer.py fetch job|pattern <dest> ...  copy files from the JEOL PC to this PC
 """
 from __future__ import annotations
 
@@ -50,6 +53,7 @@ DEFAULTS = {
 # Upload order: the schedule file goes last, so step 4 never finds an .sdf whose parts are missing.
 ORDER = {".jdi": 1, ".jdf": 2, ".sdf": 3}
 SAFE_NAME = re.compile(r"^[A-Za-z0-9._-]+$")
+REMOTE_DIRS = {"job": "remote_job_dir", "pattern": "remote_pattern_dir"}
 
 
 class TransferError(Exception):
@@ -171,6 +175,29 @@ def build_plan(folder: str | os.PathLike, cfg: dict) -> tuple[list[Item], list[s
     return items, skipped
 
 
+@dataclass
+class RemoteFile:
+    name: str
+    size: int            # -1 if the server cannot say
+    mtime: float | None  # seconds since 1970, None if the server cannot say
+
+
+def _safe_local_name(name: str) -> bool:
+    return bool(SAFE_NAME.match(name)) and name.strip(".") != ""
+
+
+class _HashingWriter:
+    """File-like wrapper that counts and hashes the bytes the downloader writes."""
+
+    def __init__(self, fobj):
+        self.fobj, self.count, self.digest = fobj, 0, hashlib.sha256()
+
+    def write(self, data: bytes) -> int:
+        self.count += len(data)
+        self.digest.update(data)
+        return self.fobj.write(data)
+
+
 class _HashingReader:
     """File-like wrapper that counts and hashes the bytes the uploader reads."""
 
@@ -244,6 +271,13 @@ class SftpBackend:
     def count(self, path: str) -> int:
         return len(self.sftp.listdir(path))
 
+    def listdir(self, path: str) -> list[RemoteFile]:
+        return [RemoteFile(a.filename, a.st_size if a.st_size is not None else -1, a.st_mtime)
+                for a in self.sftp.listdir_attr(path) if stat.S_ISREG(a.st_mode or 0)]
+
+    def get(self, path: str, fobj) -> None:
+        self.sftp.getfo(path, fobj)
+
     def put(self, fobj, path: str) -> None:
         self.sftp.putfo(fobj, path, confirm=False)
 
@@ -300,6 +334,41 @@ class FtpBackend:
             return len(self.ftp.nlst(path))
         except ftplib.error_perm:  # some servers answer 550 for an empty folder
             return 0
+
+    def listdir(self, path: str) -> list[RemoteFile]:
+        try:
+            found = []
+            for name, facts in self.ftp.mlsd(path, facts=["type", "size", "modify"]):
+                if facts.get("type", "").lower() != "file":
+                    continue
+                mtime = None
+                if facts.get("modify"):
+                    try:
+                        mtime = datetime.strptime(facts["modify"][:14], "%Y%m%d%H%M%S").replace(tzinfo=timezone.utc).timestamp()
+                    except ValueError:
+                        pass
+                found.append(RemoteFile(posixpath.basename(name), int(facts.get("size", -1)), mtime))
+            return found
+        except ftplib.error_perm:
+            pass  # an older server without MLSD: names, then one SIZE each
+        try:
+            names = self.ftp.nlst(path)
+        except ftplib.error_perm:  # some servers answer 550 for an empty folder
+            return []
+        found = []
+        for name in names:
+            base = posixpath.basename(name)
+            if base in ("", ".", ".."):
+                continue
+            try:
+                size = self.ftp.size(posixpath.join(path, base))
+            except ftplib.error_perm:
+                continue  # a folder, or something SIZE cannot read
+            found.append(RemoteFile(base, size if size is not None else -1, None))
+        return found
+
+    def get(self, path: str, fobj) -> None:
+        self.ftp.retrbinary("RETR " + path, fobj.write, blocksize=CHUNK)
 
     def put(self, fobj, path: str) -> None:
         self.ftp.storbinary("STOR " + path, fobj, blocksize=CHUNK)
@@ -481,6 +550,7 @@ def send(folder, cfg: dict, password: str | None, overwrite: bool = False, verif
 
     stamp = datetime.now(timezone.utc)
     receipt = {
+        "direction": "send",
         "job_folder": str(folder),
         "sent_at_utc": stamp.isoformat(timespec="seconds"),
         "host": cfg["host"],
@@ -500,12 +570,118 @@ def send(folder, cfg: dict, password: str | None, overwrite: bool = False, verif
         ],
         "not_sent": skipped,
     }
+    return _write_receipt(cfg, receipt, f"{folder.name}_{stamp.strftime('%Y%m%dT%H%M%SZ')}")
+
+
+def _write_receipt(cfg: dict, receipt: dict, stem: str) -> dict:
     out = _receipts_dir(cfg)
     out.mkdir(parents=True, exist_ok=True)
-    path = out / f"{folder.name}_{stamp.strftime('%Y%m%dT%H%M%SZ')}.json"
+    path = out / f"{stem}.json"
     path.write_text(json.dumps(receipt, indent=2), encoding="utf-8")
     receipt["receipt_path"] = str(path)
     return receipt
+
+
+# ---------------------------------------------------------------- the other way: JEOL PC to this PC
+
+def remote_dir(cfg: dict, which: str) -> str:
+    if which not in REMOTE_DIRS:
+        raise TransferError('Choose the remote folder: "job" or "pattern".')
+    return cfg[REMOTE_DIRS[which]]
+
+
+def list_remote(cfg: dict, password: str | None, which: str) -> tuple[str, list[RemoteFile]]:
+    """The files (not folders) in one of the two remote folders, sorted by name."""
+    folder = remote_dir(cfg, which)
+    backend = connect(cfg, password)
+    try:
+        if not backend.is_dir(folder):
+            raise TransferError(f"Folder does not exist on the JEOL PC: {folder}")
+        return folder, sorted(backend.listdir(folder), key=lambda f: f.name)
+    except (OSError, EOFError, ftplib.Error) as exc:
+        raise TransferError(f"Could not list {folder}: {exc}") from None
+    finally:
+        backend.close()
+
+
+def fetch(cfg: dict, password: str | None, which: str, names: list[str] | None, dest,
+          overwrite: bool = False, log=print) -> dict:
+    """Copy files from one remote folder into a folder on this PC, byte for byte.
+
+    names=None fetches every file in the remote folder. Nothing is written if a name is
+    missing on the JEOL PC, unsafe for Windows, or (without overwrite) already in dest.
+    """
+    folder = remote_dir(cfg, which)
+    dest = Path(dest)
+    if not dest.is_dir():
+        raise TransferError(f"Not a folder on this PC: {dest}")
+    dest = dest.resolve()
+    backend = connect(cfg, password)
+    done: list[str] = []
+    got: list[dict] = []
+    try:
+        if not backend.is_dir(folder):
+            raise TransferError(f"Folder does not exist on the JEOL PC: {folder}")
+        listing = {f.name: f for f in backend.listdir(folder)}
+        names = sorted(listing) if names is None else list(dict.fromkeys(names))
+        if not names:
+            raise TransferError(f"Nothing to fetch: {folder} holds no files." if not listing else "Pick at least one file.")
+        problems = [f"{n}: not in {folder} on the JEOL PC" for n in names if n not in listing]
+        lower: dict[str, str] = {}
+        for n in names:
+            if not _safe_local_name(n):
+                problems.append(f"{n}: only letters, digits, '.', '_' and '-' can be fetched")
+            elif lower.setdefault(n.lower(), n) != n:
+                problems.append(f"{n} and {lower[n.lower()]} differ only by upper/lower case; Windows treats them as one file")
+        if problems:
+            raise TransferError("Nothing was fetched:\n  - " + "\n  - ".join(problems))
+        existing = [n for n in names if (dest / n).exists()]
+        if existing and not overwrite:
+            raise TransferError(
+                f"Nothing was fetched. These files are already in {dest}:\n  - "
+                + "\n  - ".join(existing)
+                + "\nPick another folder, or add --overwrite if you mean to replace them."
+            )
+        for name in names:
+            remote, target, part = posixpath.join(folder, name), dest / name, dest / (name + ".part")
+            try:
+                with part.open("wb") as fobj:
+                    writer = _HashingWriter(fobj)
+                    backend.get(remote, writer)
+                expected = listing[name].size
+                if expected >= 0 and writer.count != expected:
+                    raise TransferError(f"{name}: the JEOL PC lists {expected} bytes but {writer.count} arrived.")
+                os.replace(part, target)
+            except BaseException:
+                part.unlink(missing_ok=True)
+                raise
+            done.append(str(target))
+            got.append({"name": name, "remote": remote, "local": str(target),
+                        "bytes": writer.count, "sha256": writer.digest.hexdigest()})
+            log(f"  got {name} ({writer.count} bytes)")
+    except TransferError as exc:
+        if done:
+            raise TransferError(f"{exc}\nAlready on this PC from this run:\n  - " + "\n  - ".join(done)) from None
+        raise
+    except (OSError, EOFError, ftplib.Error) as exc:
+        note = ("\nAlready on this PC from this run:\n  - " + "\n  - ".join(done)) if done else ""
+        raise TransferError(f"Transfer stopped: {exc}{note}") from None
+    finally:
+        backend.close()
+
+    stamp = datetime.now(timezone.utc)
+    receipt = {
+        "direction": "fetch",
+        "remote_folder": folder,
+        "local_folder": str(dest),
+        "fetched_at_utc": stamp.isoformat(timespec="seconds"),
+        "host": cfg["host"],
+        "protocol": cfg["protocol"],
+        "username": cfg["username"],
+        "verified_by": "size",
+        "files": got,
+    }
+    return _write_receipt(cfg, receipt, f"fetch_{which}_{stamp.strftime('%Y%m%dT%H%M%SZ')}")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -523,6 +699,14 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--overwrite", action="store_true", help="replace files that are already on the JEOL PC")
     p.add_argument("--verify", choices=("size", "hash"), default="size",
                    help="hash reads every file back and compares it (slower, stronger)")
+    p = sub.add_parser("list", help="list the files in one remote folder")
+    p.add_argument("which", choices=tuple(REMOTE_DIRS))
+    p = sub.add_parser("fetch", help="copy files from the JEOL PC to a folder on this PC")
+    p.add_argument("which", choices=tuple(REMOTE_DIRS))
+    p.add_argument("dest", help="an existing folder on this PC")
+    p.add_argument("names", nargs="*", help="file names in the remote folder")
+    p.add_argument("--all", action="store_true", help="fetch every file in the remote folder")
+    p.add_argument("--overwrite", action="store_true", help="replace files that are already in dest")
     args = parser.parse_args(argv)
     try:
         if args.command == "probe":
@@ -542,6 +726,19 @@ def main(argv: list[str] | None = None) -> int:
                     raise TransferError("--trust-host only applies to sftp.")
                 trust_host(cfg)
             check(cfg, get_password(cfg))
+        elif args.command == "list":
+            folder, files = list_remote(cfg, get_password(cfg), args.which)
+            print(f"{folder} on {cfg['host']}: {len(files)} files")
+            for f in files:
+                when = datetime.fromtimestamp(f.mtime).strftime("%Y-%m-%d %H:%M") if f.mtime else "?"
+                print(f"  {f.name:<44} {when:<16} {f.size if f.size >= 0 else '?':>10} bytes")
+        elif args.command == "fetch":
+            if bool(args.names) == args.all:
+                raise TransferError("Name the files to fetch, or add --all (not both).")
+            receipt = fetch(cfg, get_password(cfg), args.which, None if args.all else args.names,
+                            args.dest, args.overwrite)
+            print(f"Done. {len(receipt['files'])} files in {receipt['local_folder']}")
+            print(f"Receipt: {receipt['receipt_path']}")
         else:
             items, skipped = build_plan(args.folder, cfg)
             print(f"Sending {len(items)} files to {cfg['host']} ({cfg['protocol']}):")
